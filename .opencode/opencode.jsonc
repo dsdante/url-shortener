@@ -1,0 +1,70 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "orchestrator",
+  "model": "gateway/orchestrator",
+
+  "providers": {
+    "gateway": {
+      "package": "@opencode/ai/providers/openai-compatible/responses",
+      "settings": {
+        "baseURL": "https://api.timeweb.ai/v1",
+        // A placeholder substituted by Docker Sandboxes
+        "apiKey": "sbx-cs-opencode-gateway",
+      },
+      "models": {
+        "orchestrator": {
+          "modelID": "openai/gpt-6.2-sol",
+          "capabilities": {
+            "reasoning": {
+              "supported": true,
+              "effort": ["low", "medium", "high", "xhigh", "max"],
+            },
+          },
+          // The orchestrator sits idle while the worker runs, often longer than the default prompt-cache lifetime, so
+          // each of its turns would otherwise pay full price for its whole context. Check that your gateway forwards
+          // prompt_cache_retention and that cached tokens show up in usage. A non-OpenAI model may need a different
+          // value (Anthropic accepts "5m" or "1h").
+          "settings": { "cache": { "ttl": "24h" } },
+        },
+      },
+    },
+    "local": {
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://host.docker.internal/v1",
+        "apiKey": "not-needed",
+      },
+      "models": {
+        "worker": {
+          "modelID": "unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS",
+          "capabilities": {
+            "reasoning": {
+              "supported": true,
+              "effort": ["none", "low", "high", "xhigh"],
+            },
+          },
+          // Without a limit, OpenCode assumes 200k context and 32k output for a custom model. With context set,
+          // compaction starts with about 16k of the window free; output: 12288 keeps one reply inside that.
+          "limit": { "context": 65536, "output": 12288 },
+        },
+      },
+    },
+  },
+
+  // This skips the first-search provider prompt, which would stall an unattended run,
+  // and fails over between providers on rate limits. Exa and TinyFish work without a key.
+  "websearch": { "provider": "random" },
+
+  // The default of 50 KiB per tool result is about a quarter of the worker's window, and the same size
+  // is billed on the orchestrator. The numbers are an estimate; the full output stays readable in pages.
+  "tool_output": { "max_lines": 800, "max_bytes": 24576 },
+
+  "policies": [
+    { "action": "tool.use", "resource": "shell:git push *", "effect": "deny" },
+    // If a model fails to resolve, OpenCode falls back to the newest available model.
+    // That could be OpenCode's keyless free tier, so the code would go to a third party.
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "gateway", "effect": "allow" },
+    { "action": "provider.use", "resource": "local", "effect": "allow" },
+  ],
+}
