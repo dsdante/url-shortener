@@ -9,8 +9,9 @@ Baseline: 4581800838f35ac8b27cee9ae57e1dae58c5cd73db33389f5bbd3c1cfc2da510
 - Docs off by default, enabled with `ENABLE_DOCS=true`; frontend constructs URLs for `api.<frontend host>`. CORS allows the configured frontend origin.
 
 ## Tasks
-- done :/^chore: establish quality gate and CI$ — Gate, project tooling, and GitHub CI
-- todo URL validation and safe scheme selection
+- done 7c6597a — Gate, project tooling, and GitHub CI
+- done :/^feat: normalize destination URLs and probe missing schemes$ — URL validation and safe scheme selection
+  - Attempt 1 rejected: normalizer is synchronous and never selects a scheme; probe owns the wrong API/returns OR; oversized status line raises; malformed edge case exceptions and time-based tests need correction.
 - todo Python API and persistent storage
 - todo Frontend and automatic clipboard copy
 - todo Compose deployment and usage documentation
