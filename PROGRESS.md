@@ -17,8 +17,10 @@ Baseline: 4581800838f35ac8b27cee9ae57e1dae58c5cd73db33389f5bbd3c1cfc2da510
 - done 9d3f5b5 — Frontend and automatic clipboard copy
   - Attempt 1 rejected: CSS display grid defeats initial/updated hidden state; link display waits on clipboard; dark button contrast needs correction.
 - done 6aef07a — Compose deployment and usage documentation
-- done :/^refactor: centralize storage error responses$ — Milestone cleanup: consolidate API storage error handling
-- todo Spec audit
+- done d40bfce — Milestone cleanup: consolidate API storage error handling
+- done :/^docs: record final specification audit$ — Spec audit: all requirements accounted for; local gate, Compose build and isolated TLS smoke verified.
 
 ## Follow-ups
 - Consider replacing deprecated Starlette TestClient httpx transport in cleanup.
+- Test tooling maintenance: pytest-asyncio emits a default fixture loop scope deprecation warning.
+- Production ACME issuance and the hosted GitHub Actions run need a live DNS/deployment and a pushed branch, respectively; local TLS routing and the CI gate were verified.
