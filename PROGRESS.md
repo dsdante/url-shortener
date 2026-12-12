@@ -16,8 +16,10 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - done 273c5ad — browser UI and clipboard workflow (review fixes verified).
 - done 2c22075 — isolated local HTTPS smoke verified, including cleanup and persistence after recreation.
 - done 5b477e5 — GitHub CI verified locally with actionlint; no hosted run.
-- done `refactor: simplify URL normalization` — shared parser output and assembly, unchanged tests passed.
-- todo Spec audit.
+- done 96bb01f — shared parser output and assembly, unchanged tests passed.
+- done `docs: record final specification audit` — independent review found no uncovered requirements. Final project gate, workflow lint, Compose validation and isolated local HTTPS smoke passed.
 
 ## Follow-ups
 - Dev HTTP client dependency emits a Starlette TestClient deprecation warning; gate passes, revisit on dependency maintenance.
+- Clipboard behavior was verified with mocked APIs, not a real browser. No hosted CI run or public TLS deployment was attempted.
+- Worker reported removing pre-existing local Docker image tags for `url-shortener`, `urlshortverify16685`, and `urlshort-smoke` backend/frontend builds during earlier smoke cleanup. The committed smoke script uses a unique throwaway project, and the final smoke left no resources for its project.
