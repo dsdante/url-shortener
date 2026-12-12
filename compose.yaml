@@ -1,0 +1,41 @@
+# URL shortener deployment: Caddy proxy + static frontend + API backend.
+# Requires DOMAIN (bare lowercase hostname) from the environment or .env;
+# see .env.example. Only the proxy publishes ports.
+services:
+  proxy:
+    image: caddy:2.10.2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN must be set to the bare lowercase hostname (see .env.example)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: frontend
+    restart: unless-stopped
+
+  backend:
+    build: backend
+    environment:
+      FRONTEND_ORIGIN: https://${DOMAIN}
+      ENABLE_DOCS: ${ENABLE_DOCS:-false}
+      DATABASE_PATH: /data/shortener.db
+    volumes:
+      - backend-data:/data
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:
+  backend-data:

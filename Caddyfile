@@ -1,0 +1,18 @@
+# Public reverse proxy. DOMAIN comes from the environment (compose .env):
+# the frontend lives at https://DOMAIN and the API at https://api.DOMAIN.
+# Caddy manages TLS automatically (ACME for public domains, its internal
+# CA for local *.localhost names).
+
+{$DOMAIN} {
+	reverse_proxy frontend:8080
+}
+
+api.{$DOMAIN} {
+	# Bound the API request body far above the longest valid URL
+	# (8192 characters plus JSON overhead) so oversized bodies are
+	# rejected before they ever reach the backend parser.
+	request_body {
+		max_size 128KB
+	}
+	reverse_proxy backend:8000
+}

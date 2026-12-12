@@ -65,14 +65,79 @@ server. It derives the API origin from its own hostname
 are served from that API origin (the API redirects `/{code}` to the target);
 no runtime configuration is read.
 
+## Deployment (Docker Compose)
+
+`compose.yaml` runs three services: a Caddy `proxy` (the only service that
+publishes ports), a static `frontend` served by Caddy on :8080, and the
+`backend` API on :8000. The proxy routes `https://$DOMAIN` to the frontend
+and `https://api.$DOMAIN` to the backend, capping API request bodies at
+128KB (`Caddyfile` at the repo root). TLS is managed by Caddy automatically:
+Let's Encrypt/ACME for public domains, its internal CA for local
+`*.localhost` names.
+
+1. Point DNS for your domain (and `api.<domain>`) at the host running
+   Compose. Only the proxy needs inbound traffic; ports 80, 443/tcp and
+   443/udp (HTTP/3) are published, and Caddy redirects HTTP to HTTPS.
+2. Copy `.env.example` to `.env` and set `DOMAIN` to the bare, lower-case
+   hostname (no scheme, path, or port). Compose refuses to start without
+   it. Optionally set `ENABLE_DOCS=true` to expose Swagger at
+   `https://api.<DOMAIN>/docs` (off by default).
+3. Start the stack:
+
+   ```sh
+   docker compose up -d --build
+   ```
+
+   The proxy only starts once both backend services report healthy
+   (image-level healthchecks: HTTP `OPTIONS /` → 405 for the API, `GET /`
+   for the frontend).
+
+### Persistence
+
+Short links live in a SQLite database at `/data/shortener.db` inside a
+named volume (`backend-data`), so they survive container recreation.
+Caddy's certificates and configuration live in the `caddy-data` and
+`caddy-config` named volumes. `docker compose down` keeps them; add `-v`
+only when you mean to destroy the data.
+
+### Local smoke test
+
+`./smoke.sh` reproduces the whole deployment locally over HTTPS with no
+public DNS or ACME. It runs the stack in a throwaway Compose project with a
+unique name and its own env file (`DOMAIN=shortener.localhost`, so Caddy
+serves certificates from its internal CA), publishing the proxy on a random
+loopback-only host port via a `!override` file — it can never collide with a
+running deployment. The script extracts that CA's root certificate and drives
+curl with `--cacert` plus `--connect-to` — full certificate verification,
+never `--insecure`. It checks frontend assets, POST/redirect/stats semantics,
+the 128KB body cap, CORS preflight, docs opt-in (disabled → 422; enabled via
+`ENABLE_DOCS=true`, which recreates the backend container → Swagger UI and
+OpenAPI schema, with the data surviving the recreation), then removes every
+container and volume it created. It needs Docker with Compose v2 (`!override`
+merge-key support), the cached base images, and network access to PyPI and
+ghcr.io for the first build.
+
+```sh
+./smoke.sh
+```
+
 ## Layout
 
+- `compose.yaml`, `Caddyfile`, `.env.example` — deployment: three-service
+  Compose stack (proxy/frontend/backend), the public Caddy routing and body
+  cap, and the environment template (see "Deployment" above).
 - `backend/` — Python backend (FastAPI + uvicorn), `src/shortener` package,
-  `tests/` pytest suite, strict mypy and Ruff config in `pyproject.toml`.
+  `tests/` pytest suite, strict mypy and Ruff config in `pyproject.toml`,
+  runtime `Dockerfile` (+ `.dockerignore`).
 - `frontend/` — browser UI: static `index.html`, `styles.css`, and the
   `app.js` ES module; offline Node tests in `tests/`; dev-only tooling
-  (Prettier, ESLint, TypeScript `checkJs`) declared in `package.json`.
+  (Prettier, ESLint, TypeScript `checkJs`) declared in `package.json`;
+  static-serving `Dockerfile` and Caddyfile (+ `.dockerignore`).
 - `check.sh` — the single project gate; also run it in CI.
+- `smoke.sh` — offline local HTTPS smoke test of the Docker deployment
+  (runs the stack in a unique throwaway Compose project with
+  `DOMAIN=shortener.localhost`, verifies routing and API semantics with curl
+  against Caddy's internal CA, cleans up after).
 
 ### Backend modules
 

@@ -1,0 +1,11 @@
+# Allowlist: only the files the Dockerfile copies may enter the build
+# context, so local .env files, databases, caches, and tests can never be
+# baked in or shipped.
+*
+!pyproject.toml
+!uv.lock
+!src
+!src/**
+**/__pycache__
+**/__pycache__/**
+**/*.py[cod]
