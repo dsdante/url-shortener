@@ -1,0 +1,8 @@
+node_modules/
+.venv/
+package-lock.json
+uv.lock
+.opencode/
+AGENTS.md
+PROGRESS.md
+SPEC.md

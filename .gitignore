@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+
+# Data
+data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Environment
+.env
+
+# OS
+.DS_Store
