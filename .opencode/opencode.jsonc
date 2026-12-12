@@ -51,9 +51,7 @@
     },
   },
 
-  // This skips the first-search provider prompt, which would stall an unattended run,
-  // and fails over between providers on rate limits. Exa and TinyFish work without a key.
-  "websearch": { "provider": "random" },
+  "websearch": { "provider": "tinyfish" },
 
   // The default of 50 KiB per tool result is about a quarter of the worker's window, and the same size
   // is billed on the orchestrator. The numbers are an estimate; the full output stays readable in pages.
