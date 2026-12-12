@@ -1,5 +1,4 @@
 import {
-  apiOriginFromLocation,
   copyToClipboard,
   COPY_COPIED,
   COPY_DENIED,
@@ -95,7 +94,7 @@ async function submit() {
   try {
     const outcome = await submitAndCopy(url, {
       fetchImpl: fetch,
-      apiOrigin: apiOriginFromLocation(window.location),
+      siteOrigin: window.location.origin,
       clipboard: navigator.clipboard,
     });
     if (run !== generation) {

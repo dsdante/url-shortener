@@ -38,8 +38,10 @@ A single static page (`frontend/index.html`) with no external assets or framewor
   outcome message arrives separately, so a hanging permission prompt never delays the result.
   Clipboard denial or unavailability never hides the link; the outcome message tells the user
   to retry.
-- The API origin is derived from the page location by prefixing the hostname with `api.` and
-  keeping the protocol and port (`https://domain-name` → `https://api.domain-name`).
+- The page passes its own origin (`window.location.origin`) to the shared
+  submission module as `siteOrigin`; generated short links are built on that
+  public origin (`https://<DOMAIN>/{code}`), while API requests go to the
+  `api.`-prefixed origin derived from it (protocol and port preserved).
 
 ## Deployment
 
@@ -48,7 +50,11 @@ Three services defined in `compose.yaml`:
 - `proxy` — pinned `caddy:2.10.2-alpine`; the only service publishing ports
   (80/TCP and 443/TCP). It terminates TLS automatically via ACME, serves the
   frontend at `https://<DOMAIN>`, and routes `https://api.<DOMAIN>` to the
-  backend with bounded proxy timeouts and a 64KB request-body cap.
+  backend with bounded proxy timeouts and a 64KB request-body cap. On the main
+  hostname it additionally proxies exact `GET /{8-character code}` paths to the
+  backend, so shared links `https://<DOMAIN>/{code}` resolve with the same 308
+  redirect (and count once); everything else on the main hostname stays with
+  the frontend.
 - `frontend` — static assets served by Caddy on port 80 inside the network;
   never published directly.
 - `backend` — the FastAPI app on port 8000 inside the network; never published
@@ -97,6 +103,9 @@ curl -sS -X POST https://api.example.com/ \
 # => {"code":"AbCd1234"}
 
 # Inspect the GET redirect — 308 Permanent Redirect with Location: <original URL>
+# The code works on the main hostname (the shared link form) and, for
+# compatibility, on the API hostname too.
+curl -sS -i https://example.com/AbCd1234
 curl -sS -i https://api.example.com/AbCd1234
 
 # Usage count — 200 OK with {"count": n} (Cache-Control: no-store)
@@ -137,7 +146,8 @@ and pull request (`.github/workflows/ci.yml`).
   `styles.css` (responsive styling), `app.js` (DOM wiring), `shorten.js`
   (browser-independent submission/clipboard logic covered by node tests);
   `Dockerfile` + `Caddyfile` serve them on port 80 inside the network
-- `proxy/` — `Caddyfile` for the edge proxy (vhosts, TLS, proxy timeouts, body cap)
+- `proxy/` — `Caddyfile` for the edge proxy (vhosts, TLS, short-link routing on the
+  main hostname, proxy timeouts, body cap)
 - `compose.yaml` — the three-service deployment; `.env.example` documents its variables
 - `tests/` — Python tests (pytest), including offline deployment wiring checks
 - `tests/frontend/` — JavaScript tests (native `node:test`)

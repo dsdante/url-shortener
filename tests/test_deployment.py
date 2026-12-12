@@ -51,6 +51,18 @@ def _duration_seconds(text: str, directive: str) -> float:
     return float(match.group(1))
 
 
+def _vhost_block(text: str, header: str) -> str:
+    """Return a site block's body, from ``header`` to the next top-level line."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(header))
+    block: list[str] = []
+    for line in lines[start + 1 :]:
+        if line and not line.startswith("\t"):
+            break  # next top-level site block
+        block.append(line)
+    return "\n".join(block)
+
+
 SERVICES = _service_blocks(COMPOSE)
 
 
@@ -93,11 +105,37 @@ def test_caddyfile_routes_vhosts_to_services() -> None:
     assert "reverse_proxy backend:8000" in PROXY_CADDYFILE
 
 
+def test_main_vhost_proxies_only_exact_short_codes_to_backend() -> None:
+    main = _vhost_block(PROXY_CADDYFILE, "{$DOMAIN}")
+    # The named matcher is GET-only and anchored to exactly 8 alphanumerics:
+    # no /stats, /docs, POST, or broader prefixes reach the backend here.
+    matcher = main.split("@shortLink {", 1)[1].split("\n\t}", 1)[0]
+    assert "method GET" in matcher
+    assert "path_regexp ^/[A-Za-z0-9]{8}$" in matcher
+    # The shortLink handle precedes the catch-all handle, so exact codes win.
+    shortlink, fallback = main.split("handle @shortLink {", 1)[1].split("\n\thandle {", 1)
+    assert "reverse_proxy backend:8000" in shortlink
+    assert "reverse_proxy frontend:80" in fallback
+    assert main.count("reverse_proxy backend:8000") == 1
+
+
+def test_main_vhost_shortlink_proxy_preserves_path_with_bounded_timeouts() -> None:
+    main = _vhost_block(PROXY_CADDYFILE, "{$DOMAIN}")
+    shortlink = main.split("handle @shortLink {", 1)[1].split("\n\thandle {", 1)[0]
+    # No rewrite: the request path must reach the backend unchanged so the
+    # 308 redirect and its single stats count work.
+    assert "uri " not in shortlink
+    assert "handle_path" not in shortlink
+    assert "rewrite" not in shortlink
+    assert _duration_seconds(shortlink, "dial_timeout") > 0.0
+    assert _duration_seconds(shortlink, "response_header_timeout") > 0.0
+
+
 def test_backend_timeout_exceeds_probe_and_storage_budget() -> None:
     # The API may spend 10s probing schemes plus a 5s DB budget per request.
-    backend = PROXY_CADDYFILE.split("reverse_proxy backend:8000", 1)[1]
-    assert _duration_seconds(backend, "response_header_timeout") > 15.0
-    assert _duration_seconds(backend, "dial_timeout") > 0.0
+    api = _vhost_block(PROXY_CADDYFILE, "api.{$DOMAIN}")
+    assert _duration_seconds(api, "response_header_timeout") > 15.0
+    assert _duration_seconds(api, "dial_timeout") > 0.0
 
 
 def test_api_request_body_is_bounded() -> None:

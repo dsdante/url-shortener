@@ -6,7 +6,7 @@ Baseline: 4581800838f35ac8b27cee9ae57e1dae58c5cd73db33389f5bbd3c1cfc2da510
 - FastAPI backend, SQLite persistent storage, static HTML/CSS/JS frontend, and Caddy for both TLS proxying and static serving (separate services).
 - API stats shape `{"count": n}`; create returns 201, invalid URL/body 422, unknown well-formed code 404, malformed route code 422. Each successful redirect increments the count; response uses `Cache-Control: no-store` so cached redirects do not bypass counting.
 - Accept absolute HTTP(S) URLs and host/path inputs; reject credentials and malformed URLs. For implicit schemes probe both concurrently, prefer HTTPS if both or neither succeed, use HTTP only when it alone succeeds. Probes use bounded DNS and direct connections to validated public IPs only, verified TLS, HEAD, and no redirect following. A 2xx/3xx status counts as available.
-- Docs off by default, enabled with `ENABLE_DOCS=true`; frontend constructs URLs for `api.<frontend host>`. CORS allows the configured frontend origin.
+- Docs off by default, enabled with `ENABLE_DOCS=true`. API and docs stay on `api.<domain>`; at the user's request, shared links use the frontend origin and Caddy proxies only exact `GET /{8-character code}` paths there to the backend. API-host redirects are retained for existing links. CORS allows the configured frontend origin.
 - API accepts URL strings up to 4096 characters; invalid body/code produce 422, unavailable storage 503. Backend configuration: `FRONTEND_ORIGIN`, `DATABASE_PATH`, `ENABLE_DOCS`.
 
 ## Tasks
@@ -20,6 +20,8 @@ Baseline: 4581800838f35ac8b27cee9ae57e1dae58c5cd73db33389f5bbd3c1cfc2da510
 - done d40bfce — Milestone cleanup: consolidate API storage error handling
 - done :/^docs: record final specification audit$ — Spec audit: all requirements accounted for; local gate, Compose build and isolated TLS smoke verified.
 - done :/^chore: remove unused frontend placeholder$ — Remove `frontend/.gitkeep` at the user’s request.
+- done :/^feat: serve short links on the main domain$ — Publish short links on the main domain while preserving the API subdomain.
+- todo Audit the updated short-link behavior against the spec and request.
 
 ## Follow-ups
 - Consider replacing deprecated Starlette TestClient httpx transport in cleanup.

@@ -1,10 +1,27 @@
 # Edge proxy: terminates TLS automatically (ACME) for the site and the API.
 
 {$DOMAIN} {
-	reverse_proxy frontend:80 {
-		transport http {
-			dial_timeout 5s
-			response_header_timeout 10s
+	# Shared short links live on the main hostname: exact 8-character codes
+	# are proxied to the API (308 redirect, counted once); everything else is
+	# the static frontend. Handles are exclusive and evaluated in order.
+	@shortLink {
+		method GET
+		path_regexp ^/[A-Za-z0-9]{8}$
+	}
+	handle @shortLink {
+		reverse_proxy backend:8000 {
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 10s
+			}
+		}
+	}
+	handle {
+		reverse_proxy frontend:80 {
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 10s
+			}
 		}
 	}
 }

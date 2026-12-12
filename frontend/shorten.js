@@ -27,13 +27,13 @@ export function isValidCode(code) {
 }
 
 /**
- * Derives the API origin from the page location by prefixing the hostname
- * with `api.`, keeping the protocol and any explicit port.
- * @param {{ href: string }} location
+ * Derives the API origin from the site's public origin by prefixing the
+ * hostname with `api.`, keeping the protocol and any explicit port.
+ * @param {string} siteOrigin
  * @returns {string}
  */
-export function apiOriginFromLocation(location) {
-  const url = new URL(location.href);
+export function apiOriginFromSite(siteOrigin) {
+  const url = new URL(siteOrigin);
   url.hostname = `api.${url.hostname}`;
   return url.origin;
 }
@@ -64,12 +64,14 @@ export class ShortenError extends Error {
 /**
  * @typedef {object} CreateShortLinkDeps
  * @property {FetchLike} fetchImpl
- * @property {string} apiOrigin
+ * @property {string} siteOrigin Public origin short links are shared on; the
+ *   API request goes to its `api.`-prefixed origin.
  * @property {number} [timeoutMs]
  * @property {(timeoutMs: number) => AbortSignal} [makeTimeoutSignal]
  */
 /**
- * POSTs `{"url": ...}` to the API root and validates the returned code.
+ * POSTs `{"url": ...}` to the API root and validates the returned code. The
+ * short link is built on the public site origin, not the API origin.
  * @param {string} url
  * @param {CreateShortLinkDeps} deps
  * @returns {Promise<{ code: string, link: string }>}
@@ -77,10 +79,12 @@ export class ShortenError extends Error {
 export async function createShortLink(url, deps) {
   const {
     fetchImpl,
-    apiOrigin,
+    siteOrigin,
     timeoutMs = MIN_TIMEOUT_MS,
     makeTimeoutSignal = (ms) => AbortSignal.timeout(ms),
   } = deps;
+  const site = new URL(siteOrigin);
+  const apiOrigin = apiOriginFromSite(siteOrigin);
   const signal = makeTimeoutSignal(timeoutMs);
   let response;
   try {
@@ -129,7 +133,7 @@ export async function createShortLink(url, deps) {
   if (!isValidCode(code)) {
     throw new ShortenError("The service returned an unexpected response.");
   }
-  return { code, link: `${apiOrigin}/${code}` };
+  return { code, link: `${site.origin}/${code}` };
 }
 
 /**
@@ -153,7 +157,7 @@ export async function copyToClipboard(text, clipboard) {
 /**
  * @typedef {object} SubmitAndCopyDeps
  * @property {FetchLike} fetchImpl
- * @property {string} apiOrigin
+ * @property {string} siteOrigin
  * @property {{ writeText?: (text: string) => Promise<void> } | null | undefined} [clipboard]
  * @property {number} [timeoutMs]
  * @property {(timeoutMs: number) => AbortSignal} [makeTimeoutSignal]

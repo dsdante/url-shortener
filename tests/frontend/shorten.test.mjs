@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  apiOriginFromLocation,
+  apiOriginFromSite,
   COPY_COPIED,
   COPY_DENIED,
   COPY_UNAVAILABLE,
@@ -17,6 +17,7 @@ import {
 /** @typedef {import("../../frontend/shorten.js").FetchLike} FetchLike */
 /** @typedef {import("../../frontend/shorten.js").ShortenResponse} ShortenResponse */
 
+const SITE_ORIGIN = "https://example.com";
 const API_ORIGIN = "https://api.example.com";
 
 /**
@@ -69,24 +70,24 @@ function fakeClipboard() {
   };
 }
 
-test("apiOriginFromLocation prefixes the hostname with api.", () => {
+test("apiOriginFromSite prefixes the hostname with api.", () => {
   assert.equal(
-    apiOriginFromLocation({ href: "https://example.com/" }),
+    apiOriginFromSite("https://example.com"),
     "https://api.example.com",
   );
   assert.equal(
-    apiOriginFromLocation({ href: "https://example.com/some/path?q=1" }),
+    apiOriginFromSite("https://example.com/some/path?q=1"),
     "https://api.example.com",
   );
 });
 
-test("apiOriginFromLocation preserves the protocol and port", () => {
+test("apiOriginFromSite preserves the protocol and port", () => {
   assert.equal(
-    apiOriginFromLocation({ href: "http://localhost:8000/" }),
+    apiOriginFromSite("http://localhost:8000"),
     "http://api.localhost:8000",
   );
   assert.equal(
-    apiOriginFromLocation({ href: "https://example.com:8443/page" }),
+    apiOriginFromSite("https://example.com:8443/page"),
     "https://api.example.com:8443",
   );
 });
@@ -117,7 +118,7 @@ test("createShortLink POSTs {url} as JSON to the API root with a timeout signal"
   const requestedTimeouts = [];
   const result = await createShortLink("https://example.com/x", {
     fetchImpl,
-    apiOrigin: API_ORIGIN,
+    siteOrigin: SITE_ORIGIN,
     makeTimeoutSignal: (ms) => {
       requestedTimeouts.push(ms);
       return controller.signal;
@@ -125,7 +126,7 @@ test("createShortLink POSTs {url} as JSON to the API root with a timeout signal"
   });
   assert.deepEqual(result, {
     code: "AbCd1234",
-    link: `${API_ORIGIN}/AbCd1234`,
+    link: `${SITE_ORIGIN}/AbCd1234`,
   });
   assert.equal(calls.length, 1);
   const [{ url, init }] = calls;
@@ -147,7 +148,7 @@ test("createShortLink surfaces 422 as a readable invalid-URL error", async () =>
     jsonResponse(422, { detail: "invalid request" }),
   );
   await assert.rejects(
-    createShortLink("not a url", { fetchImpl, apiOrigin: API_ORIGIN }),
+    createShortLink("not a url", { fetchImpl, siteOrigin: SITE_ORIGIN }),
     (/** @type {unknown} */ error) =>
       error instanceof ShortenError &&
       error.status === 422 &&
@@ -161,7 +162,7 @@ test("createShortLink turns other HTTP failures into generic errors", async () =
     await assert.rejects(
       createShortLink("https://example.com", {
         fetchImpl,
-        apiOrigin: API_ORIGIN,
+        siteOrigin: SITE_ORIGIN,
       }),
       (/** @type {unknown} */ error) =>
         error instanceof ShortenError && error.status === status,
@@ -174,7 +175,7 @@ test("createShortLink rejects network failures", async () => {
   await assert.rejects(
     createShortLink("https://example.com", {
       fetchImpl,
-      apiOrigin: API_ORIGIN,
+      siteOrigin: SITE_ORIGIN,
     }),
     /could not reach/i,
   );
@@ -189,7 +190,7 @@ test("createShortLink reports timeouts when the abort signal fires", async () =>
   await assert.rejects(
     createShortLink("https://example.com", {
       fetchImpl,
-      apiOrigin: API_ORIGIN,
+      siteOrigin: SITE_ORIGIN,
       makeTimeoutSignal: () => controller.signal,
     }),
     /timed out/i,
@@ -210,7 +211,7 @@ test("createShortLink rejects untrusted codes before building a link", async () 
     await assert.rejects(
       createShortLink("https://example.com", {
         fetchImpl,
-        apiOrigin: API_ORIGIN,
+        siteOrigin: SITE_ORIGIN,
       }),
       ShortenError,
     );
@@ -228,23 +229,42 @@ test("createShortLink rejects malformed JSON bodies", async () => {
   await assert.rejects(
     createShortLink("https://example.com", {
       fetchImpl,
-      apiOrigin: API_ORIGIN,
+      siteOrigin: SITE_ORIGIN,
     }),
     /unexpected response/i,
   );
 });
 
 test("submitAndCopy copies the generated link exactly once on success", async () => {
-  const { fetchImpl } = fakeFetch(jsonResponse(201, { code: "AbCd1234" }));
-  const { calls, clipboard } = fakeClipboard();
+  const { fetchImpl, calls } = fakeFetch(
+    jsonResponse(201, { code: "AbCd1234" }),
+  );
+  const { calls: copied, clipboard } = fakeClipboard();
   const result = await submitAndCopy("https://example.com", {
     fetchImpl,
-    apiOrigin: API_ORIGIN,
+    siteOrigin: SITE_ORIGIN,
     clipboard,
   });
-  assert.equal(result.link, `${API_ORIGIN}/AbCd1234`);
+  assert.equal(result.link, `${SITE_ORIGIN}/AbCd1234`);
   assert.equal(await result.copy, COPY_COPIED);
-  assert.deepEqual(calls, [`${API_ORIGIN}/AbCd1234`]);
+  assert.deepEqual(copied, [`${SITE_ORIGIN}/AbCd1234`]);
+  // The submission still goes to the API subdomain, never the site hostname.
+  assert.equal(calls[0].url, `${API_ORIGIN}/`);
+});
+
+test("custom ports survive on both the API request and the site link", async () => {
+  const { fetchImpl, calls } = fakeFetch(
+    jsonResponse(201, { code: "AbCd1234" }),
+  );
+  const { calls: copied, clipboard } = fakeClipboard();
+  const result = await submitAndCopy("https://example.com", {
+    fetchImpl,
+    siteOrigin: "https://example.com:8443",
+    clipboard,
+  });
+  assert.equal(calls[0].url, "https://api.example.com:8443/");
+  assert.equal(result.link, "https://example.com:8443/AbCd1234");
+  assert.deepEqual(copied, ["https://example.com:8443/AbCd1234"]);
 });
 
 test("a pending clipboard prompt does not delay the generated result", async () => {
@@ -261,7 +281,7 @@ test("a pending clipboard prompt does not delay the generated result", async () 
   };
   const pending = submitAndCopy("https://example.com", {
     fetchImpl,
-    apiOrigin: API_ORIGIN,
+    siteOrigin: SITE_ORIGIN,
     clipboard,
   });
   let settled = false;
@@ -290,10 +310,10 @@ test("clipboard rejection keeps the link usable and reports denial", async () =>
   };
   const result = await submitAndCopy("https://example.com", {
     fetchImpl,
-    apiOrigin: API_ORIGIN,
+    siteOrigin: SITE_ORIGIN,
     clipboard,
   });
-  assert.equal(result.link, `${API_ORIGIN}/AbCd1234`);
+  assert.equal(result.link, `${SITE_ORIGIN}/AbCd1234`);
   assert.equal(await result.copy, COPY_DENIED);
 });
 
@@ -302,10 +322,10 @@ test("a missing clipboard leaves the link usable and reports unavailability", as
   for (const clipboard of [undefined, null, {}]) {
     const result = await submitAndCopy("https://example.com", {
       fetchImpl,
-      apiOrigin: API_ORIGIN,
+      siteOrigin: SITE_ORIGIN,
       clipboard,
     });
-    assert.equal(result.link, `${API_ORIGIN}/AbCd1234`);
+    assert.equal(result.link, `${SITE_ORIGIN}/AbCd1234`);
     assert.equal(await result.copy, COPY_UNAVAILABLE);
   }
 });
@@ -317,7 +337,7 @@ test("HTTP failures cause no copy attempt", async () => {
     await assert.rejects(
       submitAndCopy("https://example.com", {
         fetchImpl,
-        apiOrigin: API_ORIGIN,
+        siteOrigin: SITE_ORIGIN,
         clipboard,
       }),
       ShortenError,
@@ -332,7 +352,7 @@ test("network failures cause no copy attempt", async () => {
   await assert.rejects(
     submitAndCopy("https://example.com", {
       fetchImpl,
-      apiOrigin: API_ORIGIN,
+      siteOrigin: SITE_ORIGIN,
       clipboard,
     }),
     ShortenError,
