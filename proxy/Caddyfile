@@ -1,0 +1,24 @@
+# Edge proxy: terminates TLS automatically (ACME) for the site and the API.
+
+{$DOMAIN} {
+	reverse_proxy frontend:80 {
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 10s
+		}
+	}
+}
+
+api.{$DOMAIN} {
+	# The API only accepts small JSON bodies; cap them at the edge.
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy backend:8000 {
+		transport http {
+			dial_timeout 5s
+			# Must exceed the API's 10s scheme-probe timeout plus its 5s DB budget.
+			response_header_timeout 20s
+		}
+	}
+}

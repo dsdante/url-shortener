@@ -1,0 +1,7 @@
+# The backend build context is the repository root; allowlist only what the
+# image needs so local .env files, data, caches, and tooling never leak in.
+*
+!backend
+!pyproject.toml
+!uv.lock
+backend/**/__pycache__

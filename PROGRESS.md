@@ -14,10 +14,11 @@ Baseline: 4581800838f35ac8b27cee9ae57e1dae58c5cd73db33389f5bbd3c1cfc2da510
 - done 9095fb8 — URL validation and safe scheme selection
   - Attempt 1 rejected: normalizer is synchronous and never selects a scheme; probe owns the wrong API/returns OR; oversized status line raises; malformed edge case exceptions and time-based tests need correction.
 - done d331d8b — Python API and persistent storage
-- done :/^feat: build clipboard-enabled shortening page$ — Frontend and automatic clipboard copy
+- done 9d3f5b5 — Frontend and automatic clipboard copy
   - Attempt 1 rejected: CSS display grid defeats initial/updated hidden state; link display waits on clipboard; dark button contrast needs correction.
-- todo Compose deployment and usage documentation
-- todo Milestone cleanup review and spec audit
+- done :/^feat: deploy the service with Docker Compose$ — Compose deployment and usage documentation
+- todo Milestone cleanup: consolidate API storage error handling
+- todo Spec audit
 
 ## Follow-ups
 - Consider replacing deprecated Starlette TestClient httpx transport in cleanup.
