@@ -11,8 +11,8 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 
 ## Tasks
 - done 2518f0d — project/tooling scaffolding and executable quiet `check.sh`.
-- done `feat: validate URLs and probe default protocols` — URL validation and concurrent public-only protocol probing (review fixes verified).
-- todo SQLite persistence, API routes, response semantics, and docs toggle.
+- done 9eb34e6 — URL validation and concurrent public-only protocol probing (review fixes verified).
+- done `feat: add persistent shortener API` — SQLite persistence, API routes, response semantics, and docs toggle.
 - todo Browser UI and clipboard workflow.
 - todo Docker Compose, Caddy, and setup/usage documentation.
 - todo GitHub CI using the gate.
@@ -20,4 +20,4 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - todo Spec audit.
 
 ## Follow-ups
-- None yet.
+- Dev HTTP client dependency emits a Starlette TestClient deprecation warning; gate passes, revisit on dependency maintenance.

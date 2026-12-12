@@ -20,6 +20,38 @@ Run the whole gate (formatting, lint, types, tests):
 It prints nothing on success; on failure it prints the failing step and its
 output, then exits non-zero.
 
+### Running the backend API
+
+From `backend/`:
+
+```sh
+uv run --locked uvicorn shortener.app:app --host 127.0.0.1 --port 8000
+```
+
+The database file is created on first use. Environment configuration:
+
+| Variable          | Default        | Meaning                                              |
+| ----------------- | -------------- | ---------------------------------------------------- |
+| `DATABASE_PATH`   | `shortener.db` | SQLite database file path.                           |
+| `ENABLE_DOCS`     | `false`        | Exactly `true`/`false`; serves Swagger at `/docs`.  |
+| `FRONTEND_ORIGIN` | unset          | Single `http(s)` origin allowed by CORS (no `*`).   |
+
+Endpoints:
+
+- `POST /` — JSON body `{"url": "..."}` (max 8192 chars). Returns `201`
+  with `{"code": "........"}` (8 ASCII letters/digits). Invalid URL format
+  or malformed JSON: `422`; non-JSON media type: `415`. Validation errors
+  never echo the submitted input.
+- `GET /{code}` — `308` redirect to the original URL with
+  `Cache-Control: no-store`; every hit counts. Malformed code: `422`,
+  unknown code: `404`.
+- `GET /{code}/stats` — `200` `{"count": n}` with `Cache-Control:
+  no-store`; reading stats never counts a hit.
+
+Storage failures are logged and answered with `503` without leaking URLs or
+database internals. When `ENABLE_DOCS=true`, Swagger is served at `/docs`
+and the OpenAPI schema at `/openapi.json`; ReDoc is never served.
+
 ## Layout
 
 - `backend/` — Python backend (FastAPI + uvicorn), `src/shortener` package,
@@ -45,6 +77,16 @@ output, then exits non-zero.
   original hostname (SNI, default trust store), and never follows
   redirects. Ordinary failures (DNS, TCP, TLS, protocol, timeout) are
   reported as `False`; programming errors propagate.
+- `shortener.store` — `UrlStore`: SQLite persistence (schema init, code
+  insert with collision detection, atomic `UPDATE ... RETURNING` redirect
+  counting, stats reads). One short-lived connection per operation with a
+  busy timeout, parameterized SQL, case-sensitive codes. SQLite failures
+  raise `StorageError` with a static, input-free message.
+- `shortener.app` — `create_app(*, database_path, enable_docs=False,
+  frontend_origin=None) -> FastAPI` and the module-level `app` built from
+  the environment variables above. Routes, validation semantics, CORS,
+  and the opt-in docs toggle live here; all database work runs in worker
+  threads so the event loop is never blocked.
 
 ## Probe limitations
 
