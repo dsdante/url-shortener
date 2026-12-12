@@ -12,6 +12,19 @@ uv sync --locked        # installs Python runtime + dev dependencies from uv.loc
 npm ci         # installs Node dev tooling from package-lock.json
 ```
 
+## Run the API locally
+
+```sh
+uv run uvicorn backend.app:app_from_env --factory
+```
+
+The app reads three environment variables:
+
+- `DATABASE_PATH` — SQLite file location (default `data/links.sqlite3`)
+- `FRONTEND_ORIGIN` — exact `http(s)://host` origin allowed via CORS; unset disables CORS
+- `ENABLE_DOCS` — `true` serves Swagger at `/docs` and the schema at `/openapi.json`;
+  default `false`
+
 ## Quality gate
 
 ```sh
@@ -25,7 +38,8 @@ and pull request (`.github/workflows/ci.yml`).
 
 ## Layout
 
-- `backend/` — FastAPI backend package (Python)
+- `backend/` — FastAPI backend package (Python): `app.py` (routes and app factory),
+  `store.py` (SQLite persistence), `urls.py` (URL normalization), `probe.py` (scheme probing)
 - `frontend/` — static web assets (HTML/CSS/vanilla JS)
 - `tests/` — Python tests (pytest)
 - `tests/frontend/` — JavaScript tests (native `node:test`)

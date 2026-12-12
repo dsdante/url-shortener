@@ -7,15 +7,16 @@ Baseline: 4581800838f35ac8b27cee9ae57e1dae58c5cd73db33389f5bbd3c1cfc2da510
 - API stats shape `{"count": n}`; create returns 201, invalid URL/body 422, unknown well-formed code 404, malformed route code 422. Each successful redirect increments the count; response uses `Cache-Control: no-store` so cached redirects do not bypass counting.
 - Accept absolute HTTP(S) URLs and host/path inputs; reject credentials and malformed URLs. For implicit schemes probe both concurrently, prefer HTTPS if both or neither succeed, use HTTP only when it alone succeeds. Probes use bounded DNS and direct connections to validated public IPs only, verified TLS, HEAD, and no redirect following. A 2xx/3xx status counts as available.
 - Docs off by default, enabled with `ENABLE_DOCS=true`; frontend constructs URLs for `api.<frontend host>`. CORS allows the configured frontend origin.
+- API accepts URL strings up to 4096 characters; invalid body/code produce 422, unavailable storage 503. Backend configuration: `FRONTEND_ORIGIN`, `DATABASE_PATH`, `ENABLE_DOCS`.
 
 ## Tasks
 - done 7c6597a — Gate, project tooling, and GitHub CI
-- done :/^feat: normalize destination URLs and probe missing schemes$ — URL validation and safe scheme selection
+- done 9095fb8 — URL validation and safe scheme selection
   - Attempt 1 rejected: normalizer is synchronous and never selects a scheme; probe owns the wrong API/returns OR; oversized status line raises; malformed edge case exceptions and time-based tests need correction.
-- todo Python API and persistent storage
+- done :/^feat: add persistent shortening API$ — Python API and persistent storage
 - todo Frontend and automatic clipboard copy
 - todo Compose deployment and usage documentation
 - todo Milestone cleanup review and spec audit
 
 ## Follow-ups
-- None yet.
+- Consider replacing deprecated Starlette TestClient httpx transport in cleanup.
