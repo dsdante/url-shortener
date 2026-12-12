@@ -25,6 +25,22 @@ The app reads three environment variables:
 - `ENABLE_DOCS` — `true` serves Swagger at `/docs` and the schema at `/openapi.json`;
   default `false`
 
+## Frontend
+
+A single static page (`frontend/index.html`) with no external assets or frameworks:
+
+- A responsive one-page form with a labeled text input (`inputmode=url`, capped at 4096
+  characters) and a placeholder example; schemeless addresses like `example.com/path` work.
+- Pending and error states are announced through an `aria-live` status region, errors stay
+  readable, and user input is never rendered as HTML.
+- The short link is shown as selectable text with a manual **Copy** button as fallback. It is
+  revealed immediately — the automatic clipboard attempt starts in the background and its
+  outcome message arrives separately, so a hanging permission prompt never delays the result.
+  Clipboard denial or unavailability never hides the link; the outcome message tells the user
+  to retry.
+- The API origin is derived from the page location by prefixing the hostname with `api.` and
+  keeping the protocol and port (`https://domain-name` → `https://api.domain-name`).
+
 ## Quality gate
 
 ```sh
@@ -40,7 +56,9 @@ and pull request (`.github/workflows/ci.yml`).
 
 - `backend/` — FastAPI backend package (Python): `app.py` (routes and app factory),
   `store.py` (SQLite persistence), `urls.py` (URL normalization), `probe.py` (scheme probing)
-- `frontend/` — static web assets (HTML/CSS/vanilla JS)
+- `frontend/` — static web assets (HTML/CSS/vanilla JS): `index.html` (page),
+  `styles.css` (responsive styling), `app.js` (DOM wiring), `shorten.js`
+  (browser-independent submission/clipboard logic covered by node tests)
 - `tests/` — Python tests (pytest)
 - `tests/frontend/` — JavaScript tests (native `node:test`)
 - `pyproject.toml` — Python dependencies and tool config (Ruff, mypy, pytest)

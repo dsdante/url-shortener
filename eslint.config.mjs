@@ -9,6 +9,20 @@ export default [
       globals: {
         console: "readonly",
         process: "readonly",
+        AbortController: "readonly",
+        AbortSignal: "readonly",
+      },
+    },
+  },
+  {
+    files: ["frontend/**/*.js"],
+    languageOptions: {
+      globals: {
+        window: "readonly",
+        document: "readonly",
+        navigator: "readonly",
+        fetch: "readonly",
+        URL: "readonly",
       },
     },
   },
