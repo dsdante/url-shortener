@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>URL shortener</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main class="page">
+      <h1>URL shortener</h1>
+      <p class="tagline">Paste a long URL and get a short link back.</p>
+
+      <form id="shorten-form" class="card" novalidate>
+        <label for="url">URL to shorten</label>
+        <div class="row">
+          <input
+            id="url"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="example.com/page"
+            required
+          />
+          <button id="submit" type="submit">Shorten</button>
+        </div>
+      </form>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <p id="error" class="error" role="alert" hidden></p>
+
+      <div id="result" class="result card" hidden>
+        <a id="result-link" class="result-link" href="#" rel="noopener"></a>
+        <button id="copy" type="button">Copy</button>
+      </div>
+    </main>
+  </body>
+</html>

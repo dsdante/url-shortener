@@ -23,8 +23,14 @@ run_step "ruff lint" uv run --locked --directory "$BACKEND" ruff check .
 run_step "mypy" uv run --locked --directory "$BACKEND" mypy
 run_step "pytest" uv run --locked --directory "$BACKEND" pytest -q
 
-# Frontend suite, once a frontend exists.
-if [ -f "$ROOT/frontend/package.json" ]; then
+# Frontend checks. Dev tooling lives in frontend/package.json.
+if [ ! -d "$ROOT/frontend/node_modules" ]; then
+    printf 'FAIL frontend dependencies missing\nRun: npm ci --prefix frontend\n\n'
+    failures=$((failures + 1))
+else
+    run_step "frontend format" npm --prefix "$ROOT/frontend" run format:check --silent
+    run_step "frontend lint" npm --prefix "$ROOT/frontend" run lint --silent
+    run_step "frontend typecheck" npm --prefix "$ROOT/frontend" run typecheck --silent
     run_step "frontend tests" npm --prefix "$ROOT/frontend" test --silent
 fi
 

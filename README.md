@@ -5,9 +5,13 @@ A simple URL shortening web service (see `SPEC.md`).
 ## Setup
 
 - Python 3.13+ with [uv](https://docs.astral.sh/uv/) for the backend.
-- Node 22+ with npm for the frontend (once it exists).
+- Node 22.13+ with npm for the frontend tooling and tests (ESLint 10
+  requires `^20.19.0 || ^22.13.0 || >=24`; `frontend/package.json` sets
+  `engines.node >= 22.13.0`).
 
-Dependencies are pinned in `backend/uv.lock`; `uv run --locked` syncs them.
+Backend dependencies are pinned in `backend/uv.lock`; `uv run --locked` syncs
+them. Frontend dev dependencies (Prettier, ESLint, TypeScript) are pinned in
+`frontend/package-lock.json`; install them with `npm ci --prefix frontend`.
 
 ## Usage
 
@@ -52,11 +56,22 @@ Storage failures are logged and answered with `503` without leaking URLs or
 database internals. When `ENABLE_DOCS=true`, Swagger is served at `/docs`
 and the OpenAPI schema at `/openapi.json`; ReDoc is never served.
 
+### Running the frontend
+
+The frontend is plain static files (`index.html`, `styles.css`, `app.js`)
+with no build step; serve the `frontend/` directory with any static file
+server. It derives the API origin from its own hostname
+(`https://api.<hostname>`), so the API must be reachable there. Short links
+are served from that API origin (the API redirects `/{code}` to the target);
+no runtime configuration is read.
+
 ## Layout
 
 - `backend/` — Python backend (FastAPI + uvicorn), `src/shortener` package,
   `tests/` pytest suite, strict mypy and Ruff config in `pyproject.toml`.
-- `frontend/` — browser UI (not yet created).
+- `frontend/` — browser UI: static `index.html`, `styles.css`, and the
+  `app.js` ES module; offline Node tests in `tests/`; dev-only tooling
+  (Prettier, ESLint, TypeScript `checkJs`) declared in `package.json`.
 - `check.sh` — the single project gate; also run it in CI.
 
 ### Backend modules
@@ -87,6 +102,30 @@ and the OpenAPI schema at `/openapi.json`; ReDoc is never served.
   the environment variables above. Routes, validation semantics, CORS,
   and the opt-in docs toggle live here; all database work runs in worker
   threads so the event loop is never blocked.
+
+### Frontend modules
+
+- `app.js` — `deriveApiOrigin(location)` and `createShortener(deps)`. All
+  dependencies (DOM elements, `fetch`, timers, clipboard, `ClipboardItem`,
+  timeout) are injected so the module imports cleanly under Node and the
+  tests can drive it with mocks. Submits the URL to `POST {apiOrigin}/`,
+  validates the 8-character code, renders the short link on the API origin
+  (`{apiOrigin}/{code}`) with safe DOM assignment, and copies it
+  automatically: it prefers the synchronous `clipboard.write` with a
+  promise-backed `ClipboardItem` issued inside the submit gesture, falls
+  back to `writeText`, and finally to a visible Copy button. Clipboard
+  results never block the form: the outcome renders and the button is
+  released immediately, and stale copy updates are dropped when a newer
+  submission owns the UI. Duplicate submissions are blocked while a request
+  is pending; requests time out after 10 s via an `AbortController`.
+- `tests/` — offline `node:test` suite (mock fetch/clipboard/DOM, fake
+  timers; no network, wall clock, or sleeps) covering origin derivation,
+  schemeless input, the copy workflow and its fallbacks, 422/malformed/
+  HTTP/timeout/network failures, unhandled-rejection regressions, and
+  duplicate-submit blocking. Run with `npm --prefix frontend test`.
+- Tooling: `npm --prefix frontend run format` (Prettier), `lint` (ESLint),
+  `typecheck` (`tsc` with `checkJs` on `app.js`). Dev-only; nothing here is
+  needed to serve the UI.
 
 ## Probe limitations
 

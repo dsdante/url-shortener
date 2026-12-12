@@ -12,8 +12,8 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 ## Tasks
 - done 2518f0d — project/tooling scaffolding and executable quiet `check.sh`.
 - done 9eb34e6 — URL validation and concurrent public-only protocol probing (review fixes verified).
-- done `feat: add persistent shortener API` — SQLite persistence, API routes, response semantics, and docs toggle.
-- todo Browser UI and clipboard workflow.
+- done 174a0c1 — SQLite persistence, API routes, response semantics, and docs toggle.
+- done `feat: build browser shortener and clipboard flow` — browser UI and clipboard workflow (review fixes verified).
 - todo Docker Compose, Caddy, and setup/usage documentation.
 - todo GitHub CI using the gate.
 - todo Refactor URL normalization to reduce parser duplication without editing tests.
