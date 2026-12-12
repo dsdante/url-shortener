@@ -24,6 +24,13 @@ Run the whole gate (formatting, lint, types, tests):
 It prints nothing on success; on failure it prints the failing step and its
 output, then exits non-zero.
 
+### CI
+
+`.github/workflows/ci.yml` runs the same gate on every push and pull request:
+`./check.sh`, a `docker compose config` validation of the deployment template,
+and the `./smoke.sh` end-to-end deployment test, on `ubuntu-latest` with Node
+22 and uv (Python 3.13). Action refs are pinned to immutable commit SHAs.
+
 ### Running the backend API
 
 From `backend/`:
@@ -133,6 +140,8 @@ ghcr.io for the first build.
   `app.js` ES module; offline Node tests in `tests/`; dev-only tooling
   (Prettier, ESLint, TypeScript `checkJs`) declared in `package.json`;
   static-serving `Dockerfile` and Caddyfile (+ `.dockerignore`).
+- `.github/workflows/ci.yml` — GitHub Actions CI (push/pull_request): runs
+  `check.sh`, validates the Compose config, and runs `smoke.sh`.
 - `check.sh` — the single project gate; also run it in CI.
 - `smoke.sh` — offline local HTTPS smoke test of the Docker deployment
   (runs the stack in a unique throwaway Compose project with

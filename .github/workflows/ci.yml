@@ -1,0 +1,41 @@
+# CI gate for pushes and pull requests: the project checks (check.sh), the
+# Compose configuration, and the end-to-end smoke test (smoke.sh). Read-only
+# job: no secrets, no publishing.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+          python-version: "3.13"
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend --ignore-scripts
+
+      - name: Project checks (check.sh)
+        run: ./check.sh
+
+      - name: Validate Compose configuration
+        run: docker compose --env-file .env.example config --quiet
+
+      - name: Smoke test (smoke.sh)
+        run: ./smoke.sh
