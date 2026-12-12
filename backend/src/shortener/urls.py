@@ -204,56 +204,12 @@ def _encode_component(text: str, safe: str) -> str:
     return quote(text, safe=safe)
 
 
-def _assemble(
-    scheme: str,
-    host: str,
-    port: int | None,
-    path: str,
-    query: str,
-    fragment: str,
-    has_query: bool,
-    has_fragment: bool,
-) -> str:
+def _assemble(scheme: str, host: str, port: int | None, suffix: str) -> str:
     default = 443 if scheme == "https" else 80
     net = f"[{host}]" if ":" in host else host
     if port is not None and port != default:
         net = f"{net}:{port}"
-    url = f"{scheme}://{net}{path}"
-    # Empty delimiters are preserved: a URL with an empty fragment must not
-    # inherit the fragment of a later request, and an empty query must stay
-    # distinguishable from no query at all.
-    if has_query:
-        url = f"{url}?{query}"
-    if has_fragment:
-        url = f"{url}#{fragment}"
-    return url
-
-
-def _split_rest(rest: str) -> tuple[str, str, str, bool, bool]:
-    """Split ``/path?query#fragment``; report which delimiters were present."""
-    fragment = ""
-    has_fragment = False
-    if "#" in rest:
-        rest, _, fragment = rest.partition("#")
-        has_fragment = True
-    query = ""
-    has_query = False
-    if "?" in rest:
-        rest, _, query = rest.partition("?")
-        has_query = True
-    return rest, query, fragment, has_query, has_fragment
-
-
-def _rest_after_authority(raw: str, offset: int) -> str:
-    """Return ``raw`` from the end of the authority onwards.
-
-    The netloc cannot contain ``/``, ``?``, or ``#``, so the first of
-    those characters after the authority ends the authority.
-    """
-    for i in range(offset, len(raw)):
-        if raw[i] in "/?#":
-            return raw[i:]
-    return ""
+    return f"{scheme}://{net}{suffix}"
 
 
 async def normalize_url(
@@ -284,29 +240,32 @@ async def normalize_url(
         # e.g. malformed bracketed IPv6 authority
         raise ValueError("invalid URL syntax") from None
     host, port = _parse_netloc(parts.netloc)
-    rest = _rest_after_authority(raw, len(parts.scheme) + 3)
-    path_raw, query_raw, fragment_raw, has_query, has_fragment = _split_rest(rest)
-    path = _encode_component(path_raw, _PATH_SAFE)
-    query = _encode_component(query_raw, _QUERY_SAFE)
-    fragment = _encode_component(fragment_raw, _FRAGMENT_SAFE)
-    if scheme:
-        return _assemble(
-            scheme, host, port, path, query, fragment, has_query, has_fragment
-        )
-    if not path:
+    # urlsplit drops empty query/fragment delimiters, but they must survive
+    # normalization: a URL with an empty fragment must not inherit the
+    # fragment of a later request, and an empty query must stay
+    # distinguishable from no query at all. The netloc cannot contain
+    # '?', so any '?' before the fragment delimiter marks a query.
+    before_fragment, separator, _ = raw.partition("#")
+    has_query = "?" in before_fragment
+    has_fragment = separator != ""
+    path = _encode_component(parts.path, _PATH_SAFE)
+    query = _encode_component(parts.query, _QUERY_SAFE)
+    fragment = _encode_component(parts.fragment, _FRAGMENT_SAFE)
+    if not scheme and not path:
         # Schemeless references without a path normalize to the root path.
         path = "/"
+    suffix = path
+    if has_query:
+        suffix = f"{suffix}?{query}"
+    if has_fragment:
+        suffix = f"{suffix}#{fragment}"
+    if scheme:
+        return _assemble(scheme, host, port, suffix)
     if port is not None and port not in (80, 443):
         # Non-standard port: no probing, assume HTTPS.
-        return _assemble(
-            "https", host, port, path, query, fragment, has_query, has_fragment
-        )
-    https_url = _assemble(
-        "https", host, port, path, query, fragment, has_query, has_fragment
-    )
-    http_url = _assemble(
-        "http", host, port, path, query, fragment, has_query, has_fragment
-    )
+        return _assemble("https", host, port, suffix)
+    https_url = _assemble("https", host, port, suffix)
+    http_url = _assemble("http", host, port, suffix)
     # Both schemes are tried at the same time on this port.
     https_ok, http_ok = await asyncio.gather(probe(https_url), probe(http_url))
     if https_ok:
