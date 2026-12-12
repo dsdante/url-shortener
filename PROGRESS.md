@@ -19,6 +19,7 @@ Baseline: 4581800838f35ac8b27cee9ae57e1dae58c5cd73db33389f5bbd3c1cfc2da510
 - done 6aef07a — Compose deployment and usage documentation
 - done d40bfce — Milestone cleanup: consolidate API storage error handling
 - done :/^docs: record final specification audit$ — Spec audit: all requirements accounted for; local gate, Compose build and isolated TLS smoke verified.
+- done :/^chore: remove unused frontend placeholder$ — Remove `frontend/.gitkeep` at the user’s request.
 
 ## Follow-ups
 - Consider replacing deprecated Starlette TestClient httpx transport in cleanup.
