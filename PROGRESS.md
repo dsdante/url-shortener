@@ -20,8 +20,8 @@ Baseline: 4581800838f35ac8b27cee9ae57e1dae58c5cd73db33389f5bbd3c1cfc2da510
 - done d40bfce — Milestone cleanup: consolidate API storage error handling
 - done :/^docs: record final specification audit$ — Spec audit: all requirements accounted for; local gate, Compose build and isolated TLS smoke verified.
 - done :/^chore: remove unused frontend placeholder$ — Remove `frontend/.gitkeep` at the user’s request.
-- done :/^feat: serve short links on the main domain$ — Publish short links on the main domain while preserving the API subdomain.
-- todo Audit the updated short-link behavior against the spec and request.
+- done 4237981 — Publish short links on the main domain while preserving the API subdomain.
+- done :/^docs: record main-domain link verification$ — Audit: no gaps; local TLS smoke verified main and legacy hosts and a single hit per redirect.
 
 ## Follow-ups
 - Consider replacing deprecated Starlette TestClient httpx transport in cleanup.
