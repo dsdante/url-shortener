@@ -99,6 +99,16 @@ def create_app(
         # Never echo the offending body, parameter, or reason back to clients.
         return JSONResponse(status_code=422, content={"detail": "invalid request"})
 
+    @app.exception_handler(StorageError)
+    async def _storage_error_handler(_request: Request, exc: StorageError) -> JSONResponse:
+        # Store exceptions are already contextual and never carry link
+        # destinations, so their text is safe to log as-is.
+        logger.error("%s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "service unavailable"},
+        )
+
     @app.post("/", status_code=status.HTTP_201_CREATED)
     async def create_link(request: CreateRequest) -> CodeResponse:
         try:
@@ -108,27 +118,13 @@ def create_app(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="invalid URL",
             ) from exc
-        try:
-            code = await run_in_threadpool(store.create, destination)
-        except StorageError as exc:
-            logger.error("failed to store link: %s", exc)
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="service unavailable",
-            ) from exc
+        code = await run_in_threadpool(store.create, destination)
         return CodeResponse(code=code)
 
     @app.get("/{code}/stats")
     def stats(code: str) -> JSONResponse:
         _require_valid_code(code)
-        try:
-            count = store.stats(code)
-        except StorageError as exc:
-            logger.error("failed to read usage count: %s", exc)
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="service unavailable",
-            ) from exc
+        count = store.stats(code)
         if count is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not found")
         return JSONResponse({"count": count}, headers={"Cache-Control": "no-store"})
@@ -136,14 +132,7 @@ def create_app(
     @app.get("/{code}")
     def redirect(code: str) -> Response:
         _require_valid_code(code)
-        try:
-            destination = store.redirect(code)
-        except StorageError as exc:
-            logger.error("failed to resolve link: %s", exc)
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="service unavailable",
-            ) from exc
+        destination = store.redirect(code)
         if destination is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not found")
         return Response(

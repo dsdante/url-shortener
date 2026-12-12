@@ -16,8 +16,8 @@ Baseline: 4581800838f35ac8b27cee9ae57e1dae58c5cd73db33389f5bbd3c1cfc2da510
 - done d331d8b — Python API and persistent storage
 - done 9d3f5b5 — Frontend and automatic clipboard copy
   - Attempt 1 rejected: CSS display grid defeats initial/updated hidden state; link display waits on clipboard; dark button contrast needs correction.
-- done :/^feat: deploy the service with Docker Compose$ — Compose deployment and usage documentation
-- todo Milestone cleanup: consolidate API storage error handling
+- done 6aef07a — Compose deployment and usage documentation
+- done :/^refactor: centralize storage error responses$ — Milestone cleanup: consolidate API storage error handling
 - todo Spec audit
 
 ## Follow-ups
