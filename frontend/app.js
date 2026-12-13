@@ -24,22 +24,7 @@ export function deriveApiOrigin(location) {
   return `https://api.${location.hostname}`;
 }
 
-/**
- * @typedef {Object} ShortenFailure
- * @property {'empty'|'invalid'|'timeout'|'network'|'http'|'malformed'} kind
- * @property {string} message
- */
-
-class ShortenError extends Error {
-  /**
-   * @param {'empty'|'invalid'|'timeout'|'network'|'http'|'malformed'} kind
-   * @param {string} message
-   */
-  constructor(kind, message) {
-    super(message);
-    this.kind = kind;
-  }
-}
+class ShortenError extends Error {}
 
 /**
  * @typedef {Object} ShortenerDeps
@@ -215,7 +200,7 @@ export function createShortener(deps) {
    * POST the URL to the API and validate the response.
    *
    * @param {string} url
-   * @returns {Promise<{ code: string, shortUrl: string }>}
+   * @returns {Promise<string>} the public short URL
    */
   async function shorten(url) {
     const controller = new AbortController();
@@ -233,10 +218,9 @@ export function createShortener(deps) {
       });
       if (!response.ok) {
         if (response.status === 422) {
-          throw new ShortenError("invalid", "Enter a valid HTTP or HTTPS URL.");
+          throw new ShortenError("Enter a valid HTTP or HTTPS URL.");
         }
         throw new ShortenError(
-          "http",
           `The service responded with status ${response.status}.`,
         );
       }
@@ -244,32 +228,22 @@ export function createShortener(deps) {
       try {
         data = await response.json();
       } catch {
-        throw new ShortenError(
-          "malformed",
-          "The service sent an unexpected response.",
-        );
+        throw new ShortenError("The service sent an unexpected response.");
       }
       const code =
         data != null && typeof data.code === "string" ? data.code : "";
       if (!CODE_PATTERN.test(code)) {
-        throw new ShortenError(
-          "malformed",
-          "The service sent an unexpected response.",
-        );
+        throw new ShortenError("The service sent an unexpected response.");
       }
-      return { code, shortUrl: `${deps.pageOrigin}/${code}` };
+      return `${deps.pageOrigin}/${code}`;
     } catch (error) {
       if (timedOut) {
-        throw new ShortenError(
-          "timeout",
-          "The request timed out. Please try again.",
-        );
+        throw new ShortenError("The request timed out. Please try again.");
       }
       if (error instanceof ShortenError) {
         throw error;
       }
       throw new ShortenError(
-        "network",
         "Could not reach the service. Check your connection and try again.",
       );
     } finally {
@@ -303,7 +277,7 @@ export function createShortener(deps) {
 
     const auto = startAutoCopy();
     try {
-      const { shortUrl } = await shorten(url);
+      const shortUrl = await shorten(url);
       lastShortUrl = shortUrl;
       deps.linkEl.href = shortUrl;
       deps.linkEl.textContent = shortUrl;

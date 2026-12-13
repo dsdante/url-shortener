@@ -26,8 +26,8 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - done 4361464 — independent spec audit found no new gaps. Gate, isolated local Compose smoke, and Chromium before/after verification passed.
 - done 1912903 — UI displays/copies the public URL; Compose smoke verifies both redirect hosts and API-only stats/docs.
 - done 3eae6a8 — independent public-link audit found no gaps; project gate and local HTTPS smoke passed.
-- done `docs: focus README on deployment and API` — no contributor guide; cleanup survey identified no broad refactor.
-- todo Remove unused frontend error metadata and unused internal return value; leave tests and interfaces intact.
+- done cc20bec — README refocused, no contributor guide; cleanup survey identified no broad refactor.
+- done `refactor: remove unused frontend result metadata` — unused internal fields and typedef removed; tests unchanged.
 - todo Audit cleanup against spec and user request.
 
 ## Follow-ups
