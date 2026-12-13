@@ -27,8 +27,8 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - done 1912903 — UI displays/copies the public URL; Compose smoke verifies both redirect hosts and API-only stats/docs.
 - done 3eae6a8 — independent public-link audit found no gaps; project gate and local HTTPS smoke passed.
 - done cc20bec — README refocused, no contributor guide; cleanup survey identified no broad refactor.
-- done `refactor: remove unused frontend result metadata` — unused internal fields and typedef removed; tests unchanged.
-- todo Audit cleanup against spec and user request.
+- done 80463b2 — unused internal frontend fields and typedef removed; tests unchanged.
+- done `docs: record cleanup audit` — deployment/API docs and behavior-preserving cleanup verified; no discrepancies or remaining cleanup required.
 
 ## Follow-ups
 - Dev HTTP client dependency emits a Starlette TestClient deprecation warning; gate passes, revisit on dependency maintenance.
