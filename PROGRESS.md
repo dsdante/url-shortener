@@ -1,6 +1,6 @@
 # Progress
 
-Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
+Baseline: 49739ebbb09533be8b8d2666799e7a3db04425988989b9f33f96c505b93c354f
 
 ## Decisions
 - Interpret a URL without a protocol as a host with optional port/path/query/fragment, not a relative path. Accept explicit HTTP(S) without probing; reject malformed URLs and embedded credentials.
@@ -11,6 +11,7 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - Deployment regression report: preserve the browser receiver on native timer calls; check backend readiness without sending periodic HTTP requests or turning off real request logs.
 - User requested generated links without `api.` and confirmed keeping API-host redirects if removing them would break the API. Display and copy frontend-origin links; route exact eight-character GET paths on that host to the backend. Keep the full API host contract, including its documented `GET /{code}` route, unchanged.
 - User requested a cleanup review and a deployment/API-focused README, and declined a separate contributor guide. Preserve behavior and interfaces; keep only the required short project map and minimal verification commands.
+- “Potentially exist in the internet” means a multi-label DNS name under a delegated IANA root TLD or a public-unicast IP literal. Validate offline against a dated, vendored IANA list; don't require registration, DNS resolution, or reachability. Apply the same policy to explicit and schemeless inputs before any probe; keep existing stored links and protocol fallback unchanged.
 
 ## Tasks
 - done 2518f0d — project/tooling scaffolding and executable quiet `check.sh`.
@@ -28,7 +29,9 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - done 3eae6a8 — independent public-link audit found no gaps; project gate and local HTTPS smoke passed.
 - done cc20bec — README refocused, no contributor guide; cleanup survey identified no broad refactor.
 - done 80463b2 — unused internal frontend fields and typedef removed; tests unchanged.
-- done `docs: record cleanup audit` — deployment/API docs and behavior-preserving cleanup verified; no discrepancies or remaining cleanup required.
+- done 53be448 — deployment/API docs and behavior-preserving cleanup verified; no discrepancies or remaining cleanup required.
+- done `fix: validate public URL destinations` — gate and local HTTPS smoke passed; IANA snapshot ships with the backend.
+- todo — independent spec audit and final verification.
 
 ## Follow-ups
 - Dev HTTP client dependency emits a Starlette TestClient deprecation warning; gate passes, revisit on dependency maintenance.

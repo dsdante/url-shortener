@@ -19,7 +19,9 @@ Design constraints:
   hostname using the default trust store, with SNI.
 - Only public unicast IPv4/IPv6 addresses are contacted: multicast,
   loopback, private, reserved, link-local, IPv4-mapped IPv6, ORCHID,
-  6bone, NAT64, and 6to4 ranges are excluded.
+  6bone, NAT64, and 6to4 ranges are excluded. ``is_public_unicast``
+  implements that policy and is shared with URL validation, which
+  rejects non-public IP literals in submitted URLs.
 - Only the well-known ports 80 and 443 are probed; anything else is
   refused at the probe boundary.
 """
@@ -42,7 +44,7 @@ _6BONE = ipaddress.IPv6Network("3ffe::/16")
 _Address = tuple[str, int]
 
 
-def _is_public_unicast(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+def is_public_unicast(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     # is_global is False for loopback, private, link-local, CGNAT,
     # 6to4/NAT64-mapped and other transition space; is_reserved catches
     # NAT64 (64:ff9b::/96) and other special-use blocks; multicast must be
@@ -77,7 +79,7 @@ async def _resolve(host: str, port: int) -> list[tuple[socket.AddressFamily, _Ad
     """
     literal = _parse_ip_literal(host)
     if literal is not None:
-        if not _is_public_unicast(literal):
+        if not is_public_unicast(literal):
             return []
         family = (
             socket.AF_INET
@@ -101,7 +103,7 @@ async def _resolve(host: str, port: int) -> list[tuple[socket.AddressFamily, _Ad
             ip = ipaddress.ip_address(str(sockaddr[0]))
         except ValueError:
             continue
-        if not _is_public_unicast(ip):
+        if not is_public_unicast(ip):
             continue
         address = str(ip)
         key = (family, address)

@@ -137,10 +137,11 @@ done
 pass "frontend assets served (/app.js, /styles.css)"
 
 # POST returns 201 with an 8-character code. The URL carries an explicit
-# https:// scheme, so the backend never probes the network for it.
+# https:// scheme and a delegated TLD, so the backend accepts it without
+# probing the network.
 code="$(curl "${API[@]}" -o "$WORK/body" -w '%{http_code}' \
     -H 'Content-Type: application/json' \
-    -d '{"url":"https://example.invalid/smoke"}' "https://api.$DOMAIN/")"
+    -d '{"url":"https://example.com/smoke"}' "https://api.$DOMAIN/")"
 [ "$code" = 201 ] || fail "POST: expected 201, got $code"
 CODE="$(sed -n 's/.*"code":"\([A-Za-z0-9]\{8\}\)".*/\1/p' "$WORK/body")"
 [ -n "$CODE" ] || fail "POST: no 8-character code in the response"
@@ -154,20 +155,29 @@ pass "POST https://api.$DOMAIN/ -> 201, code $CODE"
 read -r code location < <(curl "${FRONT[@]}" -o /dev/null \
     -w '%{http_code} %{redirect_url}\n' "https://$DOMAIN/$CODE")
 [ "$code" = 308 ] || fail "frontend redirect: expected 308, got $code"
-[ "$location" = "https://example.invalid/smoke" ] \
-    || fail "frontend redirect: expected Location https://example.invalid/smoke, got $location"
+[ "$location" = "https://example.com/smoke" ] \
+    || fail "frontend redirect: expected Location https://example.com/smoke, got $location"
 pass "GET https://$DOMAIN/$CODE -> 308 with Location (frontend origin)"
 
 read -r code location < <(curl "${API[@]}" -o /dev/null \
     -w '%{http_code} %{redirect_url}\n' "https://api.$DOMAIN/$CODE")
 [ "$code" = 308 ] || fail "API redirect: expected 308, got $code"
-[ "$location" = "https://example.invalid/smoke" ] \
-    || fail "API redirect: expected Location https://example.invalid/smoke, got $location"
+[ "$location" = "https://example.com/smoke" ] \
+    || fail "API redirect: expected Location https://example.com/smoke, got $location"
 pass "GET https://api.$DOMAIN/$CODE -> 308 with Location (API origin kept)"
 
 stats="$(curl "${API[@]}" "https://api.$DOMAIN/$CODE/stats")"
 [ "$stats" = '{"count":2}' ] || fail "stats: expected {\"count\":2}, got $stats"
 pass "GET /$CODE/stats -> {\"count\":2} after both redirect hits"
+
+# Hosts without internet potential are rejected with 422. The explicit
+# scheme keeps this check offline (no probing is attempted for such URLs
+# anyway — the host is rejected before any probe).
+code="$(curl "${API[@]}" -o /dev/null -w '%{http_code}' \
+    -H 'Content-Type: application/json' \
+    -d '{"url":"https://qwe.qwe/"}' "https://api.$DOMAIN/")"
+[ "$code" = 422 ] || fail "qwe.qwe POST: expected 422, got $code"
+pass "POST https://qwe.qwe/ -> 422 (host without internet potential)"
 
 # A well-formed but unknown 8-character code must 404 on the frontend origin
 # (backend answers; the proxy matcher passes it through). Pick a code that is

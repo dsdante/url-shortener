@@ -71,6 +71,12 @@ def test_stored_url_is_the_normalized_url(tmp_path: Path) -> None:
         "http://exa mple.com",
         "https://example.com:99999",
         "https://" + "a" * 8192,  # 8201 chars, over the limit
+        # Hosts without internet potential (all explicit scheme: offline).
+        "https://qwe/",
+        "https://qwe.qwe/",
+        "https://localhost/",
+        "http://192.168.1.1/",
+        "https://[::1]/",
     ],
 )
 def test_create_rejects_invalid_urls_with_422(tmp_path: Path, url: str) -> None:

@@ -79,6 +79,16 @@ Notes:
   form is used. Any other explicit port is not probed and is assumed HTTPS.
   Probing only ever contacts public unicast addresses. Validation errors
   never echo the submitted input.
+- Hosts must have internet potential, checked syntactically before any
+  probing (DNS resolution is never consulted): a DNS name needs at least two
+  labels and a final label that is a delegated IANA root-zone TLD, and IP
+  literals must be public unicast addresses. So `qwe` and `qwe.qwe` are
+  rejected, while e.g. `example.com` and `8.8.8.8` pass.
+- The TLD list is a vendored snapshot of
+  `https://data.iana.org/TLD/tlds-alpha-by-domain.txt`
+  (`backend/src/shortener/data/tlds-alpha-by-domain.txt`, version 2026121201,
+  SHA256 `703bf2d40909ab9679541b7ca91af85aed3ccdc552404be1fdf983c3aafce6e0`).
+  Refresh it by replacing that file with the current dated plaintext list.
 - Requests that need the database return `503` if storage is unavailable.
   The API proxy returns `413` for request bodies above 128 KB.
 - With `ENABLE_DOCS=true`, Swagger is served at `/docs` and the OpenAPI schema
@@ -90,7 +100,8 @@ Notes:
   (proxy/frontend/backend) and its routing.
 - `backend/` — FastAPI API: `src/shortener/` (`app.py` routes, `urls.py`
   validation/normalization, `probe.py` reachability probe, `store.py` SQLite
-  persistence), pytest suite, `Dockerfile`.
+  persistence, `data/tlds-alpha-by-domain.txt` vendored IANA snapshot),
+  pytest suite, `Dockerfile`.
 - `frontend/` — static UI (`index.html`, `app.js`, `styles.css`, no build
   step), offline `node:test` suite, `Dockerfile`.
 - `check.sh` — the single gate: formatting, lint, types, tests.

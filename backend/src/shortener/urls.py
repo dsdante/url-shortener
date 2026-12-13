@@ -9,6 +9,12 @@ same time (on the given port when it is 80 or 443), HTTPS wins ties and is
 also the fallback when neither scheme answers. Any other explicit port is
 not probed and is assumed HTTPS. Explicit-scheme URLs are never probed.
 
+Hosts must have internet potential: a DNS name needs at least two labels
+whose final label is a delegated IANA root-zone TLD (from the vendored
+snapshot in ``data/tlds-alpha-by-domain.txt``), and IP literals must be
+public unicast addresses. DNS resolution and reachability are not
+consulted; the check is purely syntactic plus the TLD list.
+
 All ``ValueError`` messages are static: user input is never echoed back.
 """
 
@@ -19,9 +25,29 @@ import ipaddress
 import re
 import unicodedata
 from collections.abc import Awaitable, Callable
+from importlib.resources import files
 from urllib.parse import quote, urlsplit
 
-from shortener.probe import probe_url
+from shortener.probe import is_public_unicast, probe_url
+
+
+def _load_root_tlds() -> frozenset[str]:
+    """Load the vendored IANA root-zone TLD snapshot, lowercased.
+
+    The snapshot is the dated plaintext list from
+    https://data.iana.org/TLD/tlds-alpha-by-domain.txt; its header and
+    version line start with ``#``. Loaded once at import time.
+    """
+    resource = files("shortener").joinpath("data", "tlds-alpha-by-domain.txt")
+    tlds: set[str] = set()
+    for line in resource.read_text(encoding="ascii").splitlines():
+        label = line.strip()
+        if label and not label.startswith("#"):
+            tlds.add(label.lower())
+    return frozenset(tlds)
+
+
+_ROOT_TLDS = _load_root_tlds()
 
 # A '%' that is not the start of a valid two-hex-digit escape (or is the
 # last character of the string).
@@ -105,9 +131,12 @@ def _validate_ipv6_literal(literal: str) -> None:
     if "%" in literal:
         raise ValueError("invalid host in URL")
     try:
-        ipaddress.IPv6Address(literal)
+        ip = ipaddress.IPv6Address(literal)
     except ValueError:
         raise ValueError("invalid host in URL") from None
+    # Only public unicast literals have internet potential.
+    if not is_public_unicast(ip):
+        raise ValueError("invalid host in URL")
 
 
 def _validate_domain(host: str) -> None:
@@ -115,17 +144,25 @@ def _validate_domain(host: str) -> None:
     if not _host_charset_ok(host):
         raise ValueError("invalid host in URL")
     if "." in host and host.replace(".", "").isdigit():
-        # IPv4-like dotted quad: it must actually be a valid IPv4 address.
+        # IPv4-like dotted quad: it must actually be a valid IPv4 address,
+        # and a public unicast one at that.
         try:
-            ipaddress.IPv4Address(host)
+            ip = ipaddress.IPv4Address(host)
         except ValueError:
             raise ValueError("invalid host in URL") from None
+        if not is_public_unicast(ip):
+            raise ValueError("invalid host in URL")
         return
-    for label in host.split("."):
+    labels = host.split(".")
+    for label in labels:
         if not label or len(label) > 63:
             raise ValueError("invalid host in URL")
         if label.startswith("-") or label.endswith("-"):
             raise ValueError("invalid host in URL")
+    # Internet potential: a multi-label name whose final label is a
+    # delegated IANA root-zone TLD ("qwe" and "qwe.qwe" fail here).
+    if len(labels) < 2 or labels[-1] not in _ROOT_TLDS:
+        raise ValueError("invalid host in URL")
 
 
 def _normalize_host(host: str) -> str:

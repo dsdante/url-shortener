@@ -48,12 +48,12 @@ PUBLIC = [
 
 @pytest.mark.parametrize("address", NON_PUBLIC)
 def test_is_public_unicast_rejects(address: str) -> None:
-    assert not probe._is_public_unicast(ipaddress.ip_address(address))
+    assert not probe.is_public_unicast(ipaddress.ip_address(address))
 
 
 @pytest.mark.parametrize("address", PUBLIC)
 def test_is_public_unicast_accepts(address: str) -> None:
-    assert probe._is_public_unicast(ipaddress.ip_address(address))
+    assert probe.is_public_unicast(ipaddress.ip_address(address))
 
 
 @pytest.mark.parametrize("host", ["example.com", "example.com."])

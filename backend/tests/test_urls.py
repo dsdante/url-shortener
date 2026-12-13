@@ -73,7 +73,10 @@ def test_explicit_idna_host() -> None:
 
 
 def test_explicit_ipv6_host_stays_bracketed() -> None:
-    assert run("http://[2001:db8::1]:8080/x") == "http://[2001:db8::1]:8080/x"
+    # Only public unicast literals pass, so the fixture is a public one.
+    assert run("http://[2001:4860:4860::8888]:8080/x") == (
+        "http://[2001:4860:4860::8888]:8080/x"
+    )
 
 
 def test_explicit_keeps_valid_percent_escapes() -> None:
@@ -148,13 +151,18 @@ def test_valid_fqdn_with_root_dot_accepted() -> None:
 
 
 def test_domain_length_limit_253_excluding_root_dot() -> None:
-    # 3 x 63 + 61 = 253 characters: at the limit, allowed.
-    ok = ".".join(["a" * 63] * 3 + ["d" * 61])
+    # 3 x 63 + 57 + 3 + 4 dots = 253 characters, ending in a delegated
+    # TLD: at the limit, allowed.
+    ok = ".".join(["a" * 63] * 3 + ["b" * 57, "com"])
+    assert len(ok) == 253
     assert run("https://" + ok + "/x") == "https://" + ok + "/x"
-    # With an optional trailing root dot the total may exceed 253.
+    # The optional trailing root dot does not count toward the limit.
     assert run("https://" + ok + "./x") == "https://" + ok + "./x"
-    # 254 characters: over the limit, rejected.
-    rejects("https://" + ".".join(["a" * 63] * 3 + ["d" * 62]) + "/x")
+    # 254 characters: over the limit, rejected (the final label is a valid
+    # TLD, so only the length check can fire).
+    over = ".".join(["a" * 63] * 3 + ["b" * 58, "com"])
+    assert len(over) == 254
+    rejects("https://" + over + "/x")
 
 
 def test_empty_query_and_fragment_delimiters_preserved() -> None:
@@ -260,7 +268,9 @@ def test_schemeless_idna_and_case() -> None:
 
 def test_schemeless_ipv6() -> None:
     probe = RecordingProbe(default=True)
-    assert run("[2001:db8::1]:8080/x", probe) == "https://[2001:db8::1]:8080/x"
+    assert run("[2001:4860:4860::8888]:8080/x", probe) == (
+        "https://[2001:4860:4860::8888]:8080/x"
+    )
 
 
 def test_schemeless_ipv4_host() -> None:
@@ -289,6 +299,84 @@ def test_schemeless_ipv4_host() -> None:
 )
 def test_invalid_schemeless_rejected(value: str) -> None:
     rejects(value)
+
+
+# --- internet potential: delegated TLDs and public literals ----------------
+
+# Hosts without internet potential: single-label names, undelegated final
+# labels, and non-public IP literals. None of them may ever reach a probe.
+INTERNET_POTENTIAL_FAILURES = [
+    "qwe",  # single label
+    "qwe.qwe",  # undelegated final label
+    "localhost",  # single label
+    "localhost.localdomain",  # .localdomain is not delegated
+    "example.local",  # .local is not delegated (mDNS)
+    "host.internal",  # .internal is not delegated
+    "example.invalid",  # not in the root-zone snapshot
+    "example.123",  # numeric label is not a TLD
+    "127.0.0.1",  # IPv4 loopback
+    "192.168.1.1",  # IPv4 private
+    "169.254.1.1",  # IPv4 link-local
+    "224.0.0.1",  # IPv4 multicast
+    "[::1]",  # IPv6 loopback
+    "[fe80::1]",  # IPv6 link-local
+    "[fd12:3456::1]",  # IPv6 unique-local
+    "[2001:db8::1]",  # IPv6 documentation range
+    "[2002:c0a8:102::1]",  # IPv6 6to4
+    "[::ffff:8.8.8.8]",  # IPv4-mapped public
+]
+
+
+@pytest.mark.parametrize("value", INTERNET_POTENTIAL_FAILURES)
+def test_internet_potential_failures_rejected_without_probe(value: str) -> None:
+    # Explicit scheme and schemeless alike: rejected before any probe.
+    probe = RecordingProbe(default=True)
+    with pytest.raises(ValueError):
+        run(value, probe=probe)
+    with pytest.raises(ValueError):
+        run(f"https://{value}", probe=probe)
+    assert probe.calls == []
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("https://example.dev/x", "https://example.dev/x"),  # alternate TLD
+        (
+            "https://example.भारत/x",
+            "https://example.xn--h2brj9c/x",
+        ),  # IDN TLD, punycode-normalized
+        ("https://93.184.216.34/x", "https://93.184.216.34/x"),  # public IPv4
+        (
+            "https://[2001:4860:4860::8888]/x",
+            "https://[2001:4860:4860::8888]/x",
+        ),  # public IPv6
+        ("http://[2606:4700::1111]:8080/x", "http://[2606:4700::1111]:8080/x"),
+    ],
+)
+def test_internet_potential_successes(value: str, expected: str) -> None:
+    probe = RecordingProbe()
+    assert run(value, probe=probe) == expected
+    assert probe.calls == []
+
+
+def test_schemeless_public_ipv6_is_probed() -> None:
+    probe = RecordingProbe(default=True)
+    assert run("[2001:4860:4860::8888]/x", probe) == (
+        "https://[2001:4860:4860::8888]/x"
+    )
+    assert sorted(probe.calls) == [
+        "http://[2001:4860:4860::8888]/x",
+        "https://[2001:4860:4860::8888]/x",
+    ]
+
+
+def test_root_tlds_loaded_from_vendored_snapshot() -> None:
+    from shortener.urls import _ROOT_TLDS
+
+    # Spot checks against the vendored IANA snapshot.
+    assert {"com", "de", "dev", "xn--h2brj9c"} <= _ROOT_TLDS
+    assert "local" not in _ROOT_TLDS and "qwe" not in _ROOT_TLDS
 
 
 def test_inner_whitespace_and_control_rejected_everywhere() -> None:
