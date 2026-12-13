@@ -30,8 +30,8 @@ Baseline: 49739ebbb09533be8b8d2666799e7a3db04425988989b9f33f96c505b93c354f
 - done cc20bec — README refocused, no contributor guide; cleanup survey identified no broad refactor.
 - done 80463b2 — unused internal frontend fields and typedef removed; tests unchanged.
 - done 53be448 — deployment/API docs and behavior-preserving cleanup verified; no discrepancies or remaining cleanup required.
-- done `fix: validate public URL destinations` — gate and local HTTPS smoke passed; IANA snapshot ships with the backend.
-- todo — independent spec audit and final verification.
+- done 06af6a0 — gate and local HTTPS smoke passed; IANA snapshot ships with the backend.
+- done `docs: record URL validation audit` — independent audit of the full spec found no gaps; final gate passed, no cleanup changes warranted.
 
 ## Follow-ups
 - Dev HTTP client dependency emits a Starlette TestClient deprecation warning; gate passes, revisit on dependency maintenance.
