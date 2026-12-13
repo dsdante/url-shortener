@@ -10,6 +10,7 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - Frontend displays the generated URL and lets users copy manually if the browser refuses automatic clipboard access.
 - Deployment regression report: preserve the browser receiver on native timer calls; check backend readiness without sending periodic HTTP requests or turning off real request logs.
 - User requested generated links without `api.` and confirmed keeping API-host redirects if removing them would break the API. Display and copy frontend-origin links; route exact eight-character GET paths on that host to the backend. Keep the full API host contract, including its documented `GET /{code}` route, unchanged.
+- User requested a cleanup review and a deployment/API-focused README, and declined a separate contributor guide. Preserve behavior and interfaces; keep only the required short project map and minimal verification commands.
 
 ## Tasks
 - done 2518f0d — project/tooling scaffolding and executable quiet `check.sh`.
@@ -24,7 +25,10 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - done 1541131 — bounded TCP probe and Compose smoke regression check.
 - done 4361464 — independent spec audit found no new gaps. Gate, isolated local Compose smoke, and Chromium before/after verification passed.
 - done 1912903 — UI displays/copies the public URL; Compose smoke verifies both redirect hosts and API-only stats/docs.
-- done `docs: record public-link routing audit` — independent audit found no gaps; project gate and local HTTPS smoke passed.
+- done 3eae6a8 — independent public-link audit found no gaps; project gate and local HTTPS smoke passed.
+- done `docs: focus README on deployment and API` — no contributor guide; cleanup survey identified no broad refactor.
+- todo Remove unused frontend error metadata and unused internal return value; leave tests and interfaces intact.
+- todo Audit cleanup against spec and user request.
 
 ## Follow-ups
 - Dev HTTP client dependency emits a Starlette TestClient deprecation warning; gate passes, revisit on dependency maintenance.
