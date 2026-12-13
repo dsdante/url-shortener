@@ -36,7 +36,7 @@ You are the worker. The orchestrator sends you a brief; you do exactly that task
 3. Make the change and its tests. Check unfamiliar library APIs in the installed package or its documentation instead of writing them from memory. Problems you notice outside the brief go under `Follow-ups`, not into the diff.
 4. Run `./check.sh` and fix what it reports. If the same failure survives two different fixes, stop and report `partial` with what you tried.
 
-Your context is 64k tokens: read large files in ranges, and cut command output down with `grep`, `head`, or `tail` instead of printing all of it.
+Your context is 96k tokens: read large files in ranges, and cut command output down with `grep`, `head`, or `tail` instead of printing all of it.
 
 ## Report
 

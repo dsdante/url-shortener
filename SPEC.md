@@ -17,6 +17,8 @@ Write the backend on Python. Implement the following methods:
 - `GET /{code}/stats` - usage count.
 Implement the appropriate HTTP return codes for all validation failures and other errors.
 
+Validation should only pass URLs that can potentially exist in the internet (`qwe` and `qwe.qwe` should not pass).
+
 If the user entered a valid path without a protocol (`https://` or `http://`), try accessing both. Add `https://` if
 it's available or if neither is. Check them at the same time for less lag.
 

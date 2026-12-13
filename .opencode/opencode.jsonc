@@ -45,7 +45,7 @@
           },
           // Without a limit, OpenCode assumes 200k context and 32k output for a custom model. With context set,
           // compaction starts with about 16k of the window free; output: 12288 keeps one reply inside that.
-          "limit": { "context": 65536, "output": 12288 },
+          "limit": { "context": 98304, "output": 12288 },
         },
       },
     },
