@@ -23,8 +23,8 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - done e9284be — receiver-enforcing browser bootstrap regression fails without the fix and passes with it.
 - done 1541131 — bounded TCP probe and Compose smoke regression check.
 - done 4361464 — independent spec audit found no new gaps. Gate, isolated local Compose smoke, and Chromium before/after verification passed.
-- done `feat: generate short links on the main domain` — UI displays/copies the public URL; Compose smoke verifies both redirect hosts and API-only stats/docs.
-- todo Audit the updated public-link contract against the spec and verify.
+- done 1912903 — UI displays/copies the public URL; Compose smoke verifies both redirect hosts and API-only stats/docs.
+- done `docs: record public-link routing audit` — independent audit found no gaps; project gate and local HTTPS smoke passed.
 
 ## Follow-ups
 - Dev HTTP client dependency emits a Starlette TestClient deprecation warning; gate passes, revisit on dependency maintenance.
