@@ -357,9 +357,12 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     linkEl: /** @type {HTMLAnchorElement} */ (el("result-link")),
     copyButton: /** @type {HTMLButtonElement} */ (el("copy")),
     apiOrigin,
+    // Native WebIDL methods throw "Illegal invocation" unless they run with
+    // the window object as receiver, so bind them to the global before
+    // handing them to createShortener.
     fetch: globalThis.fetch.bind(globalThis),
-    setTimeout: globalThis.setTimeout,
-    clearTimeout: globalThis.clearTimeout,
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
     clipboard: navigator.clipboard,
     ClipboardItem: window.ClipboardItem,
   });

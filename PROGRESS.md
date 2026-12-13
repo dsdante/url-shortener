@@ -8,6 +8,7 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - Use Python 3.13, FastAPI, SQLite, and a static browser frontend. Generate random case-sensitive codes; each successful creation gets a new code. Persist redirects and atomic usage counts; stats return `{"count": n}`. Malformed inputs/codes are 422; well-formed unknown codes are 404. Count redirect requests that reach the service and advise clients not to cache redirects.
 - Caddy terminates public TLS on the frontend domain and its `api.` subdomain; restrict API browser CORS to the configured frontend origin. Swagger is opt-in and disabled by default.
 - Frontend displays the generated URL and lets users copy manually if the browser refuses automatic clipboard access.
+- Deployment regression report: preserve the browser receiver on native timer calls; check backend readiness without sending periodic HTTP requests or turning off real request logs.
 
 ## Tasks
 - done 2518f0d — project/tooling scaffolding and executable quiet `check.sh`.
@@ -18,6 +19,9 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - done 5b477e5 — GitHub CI verified locally with actionlint; no hosted run.
 - done 96bb01f — shared parser output and assembly, unchanged tests passed.
 - done `docs: record final specification audit` — independent review found no uncovered requirements. Final project gate, workflow lint, Compose validation and isolated local HTTPS smoke passed.
+- done `fix: bind browser timers before form submission` — receiver-enforcing bootstrap regression fails without the fix and passes with it.
+- todo Replace noisy HTTP readiness poll with TCP and verify through Compose.
+- todo Audit deployment fixes against the spec and recheck verification.
 
 ## Follow-ups
 - Dev HTTP client dependency emits a Starlette TestClient deprecation warning; gate passes, revisit on dependency maintenance.
