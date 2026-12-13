@@ -4,7 +4,21 @@
 # CA for local *.localhost names).
 
 {$DOMAIN} {
-	reverse_proxy frontend:8080
+	# Public short links: an exact 8-character (ASCII letters/digits) GET
+	# path resolves here via the backend, which answers with the 308
+	# redirect. Only that exact shape is routed to the backend; every other
+	# request (assets, /docs, /stats, longer/shorter paths, other methods)
+	# stays with the frontend static server.
+	@shortlink {
+		method GET
+		path_regexp ^/[A-Za-z0-9]{8}$
+	}
+	handle @shortlink {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:8080
+	}
 }
 
 api.{$DOMAIN} {

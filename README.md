@@ -68,19 +68,32 @@ and the OpenAPI schema at `/openapi.json`; ReDoc is never served.
 The frontend is plain static files (`index.html`, `styles.css`, `app.js`)
 with no build step; serve the `frontend/` directory with any static file
 server. It derives the API origin from its own hostname
-(`https://api.<hostname>`), so the API must be reachable there. Short links
-are served from that API origin (the API redirects `/{code}` to the target);
-no runtime configuration is read.
+(`https://api.<hostname>`), so the API must be reachable there. Creation
+POSTs to that API origin (browser usage is unchanged); the generated short
+link, however, is rendered and copied on the page's own origin
+(`${window.location.origin}/{code}`) — in the Compose deployment Caddy
+routes those exact paths to the backend. No runtime configuration is read.
 
 ## Deployment (Docker Compose)
 
 `compose.yaml` runs three services: a Caddy `proxy` (the only service that
 publishes ports), a static `frontend` served by Caddy on :8080, and the
-`backend` API on :8000. The proxy routes `https://$DOMAIN` to the frontend
-and `https://api.$DOMAIN` to the backend, capping API request bodies at
-128KB (`Caddyfile` at the repo root). TLS is managed by Caddy automatically:
-Let's Encrypt/ACME for public domains, its internal CA for local
-`*.localhost` names.
+`backend` API on :8000. The proxy routes `https://api.$DOMAIN` to the
+backend, capping API request bodies at 128KB. On the main domain
+`https://$DOMAIN`, a named matcher selects requests that are `GET` for an
+exact 8-character code path (`^/[A-Za-z0-9]{8}$`) and proxies only those to
+the backend (direct 308, no intermediate redirect); everything else —
+assets, `/docs`, `/stats`, other paths or methods — goes to the frontend.
+Public short links therefore have the format `https://$DOMAIN/{code}`. The
+API host keeps serving the same redirect for backwards compatibility: the
+documented `GET /{code}` endpoint still answers with a direct 308 there, so
+links of the form `https://api.$DOMAIN/{code}` keep working. TLS is
+managed by Caddy automatically: Let's Encrypt/ACME for public domains, its
+internal CA for local `*.localhost` names.
+
+When updating an existing deployment to this version, rebuild the frontend
+and recreate the proxy to load the new `Caddyfile`: run
+`docker compose up -d --build --force-recreate`. Named volumes are preserved.
 
 1. Point DNS for your domain (and `api.<domain>`) at the host running
    Compose. Only the proxy needs inbound traffic; ports 80, 443/tcp and
@@ -117,8 +130,11 @@ serves certificates from its internal CA), publishing the proxy on a random
 loopback-only host port via a `!override` file — it can never collide with a
 running deployment. The script extracts that CA's root certificate and drives
 curl with `--cacert` plus `--connect-to` — full certificate verification,
-never `--insecure`. It checks frontend assets, POST/redirect/stats semantics,
-the 128KB body cap, quiet backend readiness, CORS preflight, and docs opt-in
+never `--insecure`. It checks frontend assets, the public-link redirect on
+the main domain (direct 308 with the exact destination), the API host's
+backwards-compatible redirect, stats/creation semantics, the 128KB body cap,
+quiet backend readiness, CORS preflight, that `/docs` stays API-only, and
+docs opt-in
 (`ENABLE_DOCS=true` recreates the backend, exposes Swagger and OpenAPI, and
 preserves data). It then removes every
 container and volume it created. It needs Docker with Compose v2 (`!override`
@@ -132,8 +148,9 @@ ghcr.io for the first build.
 ## Layout
 
 - `compose.yaml`, `Caddyfile`, `.env.example` — deployment: three-service
-  Compose stack (proxy/frontend/backend), the public Caddy routing and body
-  cap, and the environment template (see "Deployment" above).
+  Compose stack (proxy/frontend/backend), the public Caddy routing (main
+  domain short-link matcher, body cap), and the environment template (see
+  "Deployment" above).
 - `backend/` — Python backend (FastAPI + uvicorn), `src/shortener` package,
   `tests/` pytest suite, strict mypy and Ruff config in `pyproject.toml`,
   runtime `Dockerfile` (+ `.dockerignore`).
@@ -182,10 +199,11 @@ ghcr.io for the first build.
 
 - `app.js` — `deriveApiOrigin(location)` and `createShortener(deps)`. All
   dependencies (DOM elements, `fetch`, timers, clipboard, `ClipboardItem`,
-  timeout) are injected so the module imports cleanly under Node and the
-  tests can drive it with mocks. Submits the URL to `POST {apiOrigin}/`,
-  validates the 8-character code, renders the short link on the API origin
-  (`{apiOrigin}/{code}`) with safe DOM assignment, and copies it
+  timeout, `apiOrigin`, `pageOrigin`) are injected so the module imports
+  cleanly under Node and the tests can drive it with mocks. Submits the URL
+  to `POST {apiOrigin}/`, validates the 8-character code, renders the short
+  link on the page origin (`{pageOrigin}/{code}`) with safe DOM assignment,
+  and copies it
   automatically: it prefers the synchronous `clipboard.write` with a
   promise-backed `ClipboardItem` issued inside the submit gesture, falls
   back to `writeText`, and finally to a visible Copy button. Clipboard

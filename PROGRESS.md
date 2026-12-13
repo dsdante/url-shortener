@@ -9,6 +9,7 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - Caddy terminates public TLS on the frontend domain and its `api.` subdomain; restrict API browser CORS to the configured frontend origin. Swagger is opt-in and disabled by default.
 - Frontend displays the generated URL and lets users copy manually if the browser refuses automatic clipboard access.
 - Deployment regression report: preserve the browser receiver on native timer calls; check backend readiness without sending periodic HTTP requests or turning off real request logs.
+- User requested generated links without `api.` and confirmed keeping API-host redirects if removing them would break the API. Display and copy frontend-origin links; route exact eight-character GET paths on that host to the backend. Keep the full API host contract, including its documented `GET /{code}` route, unchanged.
 
 ## Tasks
 - done 2518f0d — project/tooling scaffolding and executable quiet `check.sh`.
@@ -21,7 +22,9 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - done f3f59e5 — independent review found no uncovered requirements. Final project gate, workflow lint, Compose validation and isolated local HTTPS smoke passed.
 - done e9284be — receiver-enforcing browser bootstrap regression fails without the fix and passes with it.
 - done 1541131 — bounded TCP probe and Compose smoke regression check.
-- done `docs: record deployment regression verification` — independent spec audit found no new gaps. Gate, isolated local Compose smoke, and Chromium before/after verification passed.
+- done 4361464 — independent spec audit found no new gaps. Gate, isolated local Compose smoke, and Chromium before/after verification passed.
+- done `feat: generate short links on the main domain` — UI displays/copies the public URL; Compose smoke verifies both redirect hosts and API-only stats/docs.
+- todo Audit the updated public-link contract against the spec and verify.
 
 ## Follow-ups
 - Dev HTTP client dependency emits a Starlette TestClient deprecation warning; gate passes, revisit on dependency maintenance.

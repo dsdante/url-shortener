@@ -13,8 +13,9 @@ const DEFAULT_TIMEOUT_MS = 10000;
 
 /**
  * Derive the API origin from the frontend's location. The API is served from
- * the `api.` subdomain of the same hostname; nothing is hardcoded. Short
- * links live on the API origin: the API redirects `/{code}` to the target.
+ * the `api.` subdomain of the same hostname; nothing is hardcoded. Creation
+ * goes to that API origin; public short links live on the page's own origin
+ * (the proxy routes `/{code}` there to the backend).
  *
  * @param {{ hostname: string }} location
  * @returns {string}
@@ -50,7 +51,9 @@ class ShortenError extends Error {
  * @property {HTMLElement} resultEl wrapper shown after a successful creation
  * @property {HTMLAnchorElement} linkEl clickable short link inside resultEl
  * @property {HTMLButtonElement} copyButton manual copy fallback
- * @property {string} apiOrigin
+ * @property {string} apiOrigin origin the creation POST goes to
+ * @property {string} pageOrigin origin of the page itself; public short
+ *   links are rendered and copied as `${pageOrigin}/{code}`
  * @property {typeof globalThis.fetch} fetch
  * @property {(callback: () => void, ms: number) => number} setTimeout
  * @property {(handle?: number) => void} clearTimeout
@@ -254,7 +257,7 @@ export function createShortener(deps) {
           "The service sent an unexpected response.",
         );
       }
-      return { code, shortUrl: `${deps.apiOrigin}/${code}` };
+      return { code, shortUrl: `${deps.pageOrigin}/${code}` };
     } catch (error) {
       if (timedOut) {
         throw new ShortenError(
@@ -357,6 +360,7 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     linkEl: /** @type {HTMLAnchorElement} */ (el("result-link")),
     copyButton: /** @type {HTMLButtonElement} */ (el("copy")),
     apiOrigin,
+    pageOrigin: window.location.origin,
     // Native WebIDL methods throw "Illegal invocation" unless they run with
     // the window object as receiver, so bind them to the global before
     // handing them to createShortener.

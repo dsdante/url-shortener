@@ -146,18 +146,45 @@ CODE="$(sed -n 's/.*"code":"\([A-Za-z0-9]\{8\}\)".*/\1/p' "$WORK/body")"
 [ -n "$CODE" ] || fail "POST: no 8-character code in the response"
 pass "POST https://api.$DOMAIN/ -> 201, code $CODE"
 
-# GET /{code} is a 308 redirect carrying the original URL in Location.
-# One request only: every access to the code increments its counter.
+# Public short links live on the frontend origin: a GET for the exact
+# 8-character code there is a direct 308 to the target (Caddy routes it to
+# the backend with no intermediate redirect). The API host keeps serving
+# the same redirect for backwards compatibility. Every redirect hit counts;
+# these are the only two.
+read -r code location < <(curl "${FRONT[@]}" -o /dev/null \
+    -w '%{http_code} %{redirect_url}\n' "https://$DOMAIN/$CODE")
+[ "$code" = 308 ] || fail "frontend redirect: expected 308, got $code"
+[ "$location" = "https://example.invalid/smoke" ] \
+    || fail "frontend redirect: expected Location https://example.invalid/smoke, got $location"
+pass "GET https://$DOMAIN/$CODE -> 308 with Location (frontend origin)"
+
 read -r code location < <(curl "${API[@]}" -o /dev/null \
     -w '%{http_code} %{redirect_url}\n' "https://api.$DOMAIN/$CODE")
-[ "$code" = 308 ] || fail "redirect: expected 308, got $code"
+[ "$code" = 308 ] || fail "API redirect: expected 308, got $code"
 [ "$location" = "https://example.invalid/smoke" ] \
-    || fail "redirect: expected Location https://example.invalid/smoke, got $location"
-pass "GET /$CODE -> 308 with Location"
+    || fail "API redirect: expected Location https://example.invalid/smoke, got $location"
+pass "GET https://api.$DOMAIN/$CODE -> 308 with Location (API origin kept)"
 
 stats="$(curl "${API[@]}" "https://api.$DOMAIN/$CODE/stats")"
-[ "$stats" = '{"count":1}' ] || fail "stats: expected {\"count\":1}, got $stats"
-pass "GET /$CODE/stats -> {\"count\":1}"
+[ "$stats" = '{"count":2}' ] || fail "stats: expected {\"count\":2}, got $stats"
+pass "GET /$CODE/stats -> {\"count\":2} after both redirect hits"
+
+# A well-formed but unknown 8-character code must 404 on the frontend origin
+# (backend answers; the proxy matcher passes it through). Pick a code that is
+# not the one just created, so the check can never collide with the fixture.
+UNKNOWN_CODE="ZqX7W9v2"
+if [ "$UNKNOWN_CODE" = "$CODE" ]; then UNKNOWN_CODE="ZqX7W9v3"; fi
+code="$(curl "${FRONT[@]}" -o "$WORK/body" -w '%{http_code}' \
+    "https://$DOMAIN/$UNKNOWN_CODE")"
+[ "$code" = 404 ] || fail "unknown code: expected 404, got $code"
+grep -Fq '"detail":"unknown code"' "$WORK/body" \
+    || fail "unknown code: expected the backend's 404 response"
+pass "GET https://$DOMAIN/$UNKNOWN_CODE -> 404 (well-formed unknown code)"
+
+code="$(curl "${FRONT[@]}" -o /dev/null -w '%{http_code}' \
+    "https://$DOMAIN/$CODE/stats")"
+[ "$code" = 404 ] || fail "stats on frontend origin: expected 404, got $code"
+pass "stats remain API-only"
 
 # The proxy caps API request bodies at 128KB; anything larger never reaches
 # the backend.
@@ -209,8 +236,8 @@ if ! timeout_compose 300 up -d --wait --wait-timeout 240 backend; then
     fail "backend recreation with ENABLE_DOCS=true"
 fi
 stats="$(curl "${API[@]}" "https://api.$DOMAIN/$CODE/stats")"
-[ "$stats" = '{"count":1}' ] \
-    || fail "persistence across backend recreation: expected {\"count\":1}, got $stats"
+[ "$stats" = '{"count":2}' ] \
+    || fail "persistence across backend recreation: expected {\"count\":2}, got $stats"
 pass "data persists across backend container recreation"
 
 code="$(curl "${API[@]}" -o "$WORK/docs.html" -w '%{http_code}' "https://api.$DOMAIN/docs")"
@@ -220,5 +247,9 @@ code="$(curl "${API[@]}" -o "$WORK/openapi.json" -w '%{http_code}' "https://api.
 [ "$code" = 200 ] || fail "openapi.json: expected 200, got $code"
 grep -q '"openapi"' "$WORK/openapi.json" || fail "/openapi.json did not serve an OpenAPI schema"
 pass "docs enabled with ENABLE_DOCS=true (/docs Swagger UI, /openapi.json)"
+
+code="$(curl "${FRONT[@]}" -o /dev/null -w '%{http_code}' "https://$DOMAIN/docs")"
+[ "$code" = 404 ] || fail "docs on frontend origin: expected 404, got $code"
+pass "docs remain API-only"
 
 pass "smoke test complete"

@@ -17,6 +17,7 @@ import {
 } from "./helpers.js";
 
 const API_ORIGIN = "https://api.example.com";
+const PAGE_ORIGIN = "https://example.com";
 
 /**
  * Window-like timer doubles. Like the native APIs they throw when called
@@ -73,7 +74,7 @@ const clip = makeClipboard({ withWriteText: true });
 // its own process, so mutating the globals here cannot affect other suites.
 globalThis.window = globalThis;
 Object.defineProperty(globalThis, "location", {
-  value: { hostname: "example.com" },
+  value: { hostname: "example.com", origin: PAGE_ORIGIN },
   configurable: true,
 });
 Object.defineProperty(globalThis, "document", {
@@ -116,6 +117,8 @@ test("bootstrap wires the real form and submits with bound Window APIs", async (
 
   // The POST must have gone out: an unbound native API would have thrown
   // before fetch and rendered the generic error instead.
+  // The POST goes to the API origin, while the rendered link and the copied
+  // text use the page origin: public short links live on the main domain.
   assert.equal(fetchCalls.length, 1);
   assert.equal(fetchCalls[0].url, `${API_ORIGIN}/`);
   assert.equal(fetchCalls[0].init.method, "POST");
@@ -127,7 +130,7 @@ test("bootstrap wires the real form and submits with bound Window APIs", async (
   assert.equal(dom.errorEl.hidden, true);
   assert.equal(dom.errorEl.textContent, "");
   assert.equal(dom.resultEl.hidden, false);
-  assert.equal(dom.linkEl.href, `${API_ORIGIN}/AbCd1234`);
+  assert.equal(dom.linkEl.href, `${PAGE_ORIGIN}/AbCd1234`);
   assert.equal(dom.submitButton.disabled, false);
 
   // Both timers ran with the correct receiver and the request timer was
@@ -135,7 +138,7 @@ test("bootstrap wires the real form and submits with bound Window APIs", async (
   assert.equal(timers.scheduled.length, 1);
   assert.deepEqual(timers.cleared, [1]);
 
-  // The clipboard fallback copied the short URL.
-  assert.deepEqual(clip.writeTextCalls, [`${API_ORIGIN}/AbCd1234`]);
+  // The clipboard fallback copied the short URL on the page origin.
+  assert.deepEqual(clip.writeTextCalls, [`${PAGE_ORIGIN}/AbCd1234`]);
   assert.match(dom.statusEl.textContent, /copied/i);
 });

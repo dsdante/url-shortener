@@ -13,6 +13,7 @@ import {
 } from "./helpers.js";
 
 const API_ORIGIN = "https://api.example.com";
+const PAGE_ORIGIN = "https://example.com";
 
 /**
  * @param {Parameters<typeof createShortener>[0]} overrides
@@ -25,6 +26,7 @@ function setup(overrides = {}) {
   const deps = {
     ...dom,
     apiOrigin: API_ORIGIN,
+    pageOrigin: PAGE_ORIGIN,
     fetch: (url, init) => {
       calls.push({ url, init });
       return (
@@ -66,8 +68,8 @@ test("schemeless input is POSTed as typed and the result link is shown", async (
     url: "example.com/path?x=1",
   });
   assert.equal(dom.resultEl.hidden, false);
-  assert.equal(dom.linkEl.href, `${API_ORIGIN}/Xy9Zk2Pq`);
-  assert.equal(dom.linkEl.textContent, `${API_ORIGIN}/Xy9Zk2Pq`);
+  assert.equal(dom.linkEl.href, `${PAGE_ORIGIN}/Xy9Zk2Pq`);
+  assert.equal(dom.linkEl.textContent, `${PAGE_ORIGIN}/Xy9Zk2Pq`);
   assert.equal(dom.errorEl.hidden, true);
   assert.equal(dom.submitButton.disabled, false);
 });
@@ -137,7 +139,7 @@ test("automatic copy resolves the clipboard payload with the short URL", async (
   dom.input.value = "example.com";
   await app.submit(submitEvent());
   await tick();
-  assert.equal(clip.copiedText(), `${API_ORIGIN}/AbCd1234`);
+  assert.equal(clip.copiedText(), `${PAGE_ORIGIN}/AbCd1234`);
   assert.match(dom.statusEl.textContent, /copied/i);
 });
 
@@ -166,7 +168,7 @@ test("clipboard.write is called synchronously during submit, before the result e
   release();
   await submitting;
   await tick();
-  assert.equal(clip.copiedText(), `${API_ORIGIN}/AbCd1234`);
+  assert.equal(clip.copiedText(), `${PAGE_ORIGIN}/AbCd1234`);
 });
 
 test("falls back to writeText when promise-backed write is unavailable", async () => {
@@ -178,7 +180,7 @@ test("falls back to writeText when promise-backed write is unavailable", async (
   dom.input.value = "example.com";
   await app.submit(submitEvent());
   await tick();
-  assert.deepEqual(clip.writeTextCalls, [`${API_ORIGIN}/AbCd1234`]);
+  assert.deepEqual(clip.writeTextCalls, [`${PAGE_ORIGIN}/AbCd1234`]);
   assert.match(dom.statusEl.textContent, /copied/i);
 });
 
@@ -195,7 +197,7 @@ test("rejected clipboard.write falls back to writeText", async () => {
   dom.input.value = "example.com";
   await app.submit(submitEvent());
   await tick();
-  assert.deepEqual(clip.writeTextCalls, [`${API_ORIGIN}/AbCd1234`]);
+  assert.deepEqual(clip.writeTextCalls, [`${PAGE_ORIGIN}/AbCd1234`]);
   assert.match(dom.statusEl.textContent, /copied/i);
 });
 
@@ -215,7 +217,7 @@ test("rejected clipboard writes leave a usable manual fallback message", async (
   await tick();
   // The link and Copy button stay visible as the manual fallback.
   assert.equal(dom.resultEl.hidden, false);
-  assert.equal(dom.linkEl.href, `${API_ORIGIN}/AbCd1234`);
+  assert.equal(dom.linkEl.href, `${PAGE_ORIGIN}/AbCd1234`);
   assert.match(dom.statusEl.textContent, /copy it manually/i);
   assert.equal(dom.errorEl.hidden, true);
 });
@@ -239,7 +241,7 @@ test("Copy button copies the last short URL via writeText", async () => {
   await app.submit(submitEvent());
   clip.writeTextCalls.length = 0;
   await Promise.all(dom.copyButton.dispatch("click"));
-  assert.deepEqual(clip.writeTextCalls, [`${API_ORIGIN}/AbCd1234`]);
+  assert.deepEqual(clip.writeTextCalls, [`${PAGE_ORIGIN}/AbCd1234`]);
 });
 
 test("HTTP failure shows an error and re-enables submission", async () => {
