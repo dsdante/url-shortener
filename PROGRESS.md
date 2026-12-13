@@ -18,9 +18,9 @@ Baseline: 301f5f48474df8a7796d9f788cdcb3f4cfe3f600254f7591a925c7caeb83478d
 - done 2c22075 — isolated local HTTPS smoke verified, including cleanup and persistence after recreation.
 - done 5b477e5 — GitHub CI verified locally with actionlint; no hosted run.
 - done 96bb01f — shared parser output and assembly, unchanged tests passed.
-- done `docs: record final specification audit` — independent review found no uncovered requirements. Final project gate, workflow lint, Compose validation and isolated local HTTPS smoke passed.
-- done `fix: bind browser timers before form submission` — receiver-enforcing bootstrap regression fails without the fix and passes with it.
-- todo Replace noisy HTTP readiness poll with TCP and verify through Compose.
+- done f3f59e5 — independent review found no uncovered requirements. Final project gate, workflow lint, Compose validation and isolated local HTTPS smoke passed.
+- done e9284be — receiver-enforcing browser bootstrap regression fails without the fix and passes with it.
+- done `fix: stop logging readiness checks as 405 responses` — bounded TCP probe and Compose smoke regression check.
 - todo Audit deployment fixes against the spec and recheck verification.
 
 ## Follow-ups

@@ -95,9 +95,10 @@ Let's Encrypt/ACME for public domains, its internal CA for local
    docker compose up -d --build
    ```
 
-   The proxy only starts once both backend services report healthy
-   (image-level healthchecks: HTTP `OPTIONS /` → 405 for the API, `GET /`
-   for the frontend).
+   The proxy starts once the frontend and backend are healthy. The frontend
+   health check fetches `GET /`. The backend health check connects to
+   `127.0.0.1:8000`: Uvicorn opens the port after startup, so no HTTP probe
+   is needed and health checks don't add entries to the API access log.
 
 ### Persistence
 
@@ -117,9 +118,9 @@ loopback-only host port via a `!override` file — it can never collide with a
 running deployment. The script extracts that CA's root certificate and drives
 curl with `--cacert` plus `--connect-to` — full certificate verification,
 never `--insecure`. It checks frontend assets, POST/redirect/stats semantics,
-the 128KB body cap, CORS preflight, docs opt-in (disabled → 422; enabled via
-`ENABLE_DOCS=true`, which recreates the backend container → Swagger UI and
-OpenAPI schema, with the data surviving the recreation), then removes every
+the 128KB body cap, quiet backend readiness, CORS preflight, and docs opt-in
+(`ENABLE_DOCS=true` recreates the backend, exposes Swagger and OpenAPI, and
+preserves data). It then removes every
 container and volume it created. It needs Docker with Compose v2 (`!override`
 merge-key support), the cached base images, and network access to PyPI and
 ghcr.io for the first build.

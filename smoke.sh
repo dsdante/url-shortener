@@ -172,6 +172,20 @@ code="$(curl "${API[@]}" -o /dev/null -w '%{http_code}' \
 [ "$code" = 413 ] || fail "oversized body: expected 413, got $code"
 pass "POST with ~137KB body -> 413 (request_body limit)"
 
+# Readiness regression guard: the backend healthcheck is a bare TCP connect,
+# so the access log must contain no OPTIONS / 405 spam from it. Checked after
+# the first proxy startup (backend guaranteed healthy by --wait) and before
+# the deliberate CORS preflight below — the only OPTIONS request that should
+# appear. Log capture failure is fatal, not silently skipped.
+if ! backend_logs="$(timeout_compose 30 logs --no-color backend)"; then
+    fail "could not read backend logs for the OPTIONS-405 check"
+fi
+if grep -q '"OPTIONS / HTTP/1.1" 405' <<<"$backend_logs"; then
+    fail "backend log shows OPTIONS / 405 readiness spam:"
+    printf '%s\n' "$backend_logs" | grep '"OPTIONS / HTTP/1.1" 405' >&2
+fi
+pass "backend logs show no OPTIONS / 405 readiness spam"
+
 # Browser-style CORS preflight from the frontend origin is allowed.
 headers="$(curl "${API[@]}" -D - -o /dev/null -X OPTIONS \
     -H "Origin: https://$DOMAIN" \

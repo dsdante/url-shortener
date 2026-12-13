@@ -30,9 +30,11 @@ ENV PATH=/opt/venv/bin:$PATH \
 
 EXPOSE 8000
 
-# Readiness: OPTIONS / is answered by the router with 405 once the app is
-# serving; it never touches the database or user data.
+# Readiness: a bare TCP connect to the listening socket. Uvicorn binds its
+# socket only after the ASGI lifespan startup completes, so a successful
+# connect means the app is actually serving — without putting an HTTP request
+# (and a 405 access-log line) into the application log every interval.
 HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=5 \
-    CMD python -c "import sys,http.client;conn=http.client.HTTPConnection('127.0.0.1',8000,timeout=2);conn.request('OPTIONS','/');sys.exit(0 if conn.getresponse().status==405 else 1)"
+    CMD ["python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), timeout=2).close()"]
 
 CMD ["uvicorn", "shortener.app:app", "--host", "0.0.0.0", "--port", "8000"]
